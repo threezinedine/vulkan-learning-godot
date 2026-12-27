@@ -23,6 +23,12 @@ func add(obj: RefCounted) -> int:
 	return new_id
 
 
+## Removes the object with this id. Its id is never handed out again.
+## Returns false if there was no such object.
+func remove(object_id: int) -> bool:
+	return objects.erase(object_id)
+
+
 ## The object with this id, or null if there is none.
 func get_object(object_id: int) -> RefCounted:
 	return objects.get(object_id)

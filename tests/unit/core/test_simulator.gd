@@ -49,3 +49,13 @@ func test_two_default_hardware_builds_are_identical() -> void:
 	assert_eq(first.objects.keys(), second.objects.keys())
 	for object_id in first.objects:
 		assert_eq(first.objects[object_id].get_script(), second.objects[object_id].get_script())
+
+
+func test_remove_deletes_the_object_and_never_reuses_its_id() -> void:
+	var sim := Simulator.new()
+	var first := sim.add(HostDevice.new())
+	assert_true(sim.remove(first))
+	assert_null(sim.get_object(first))
+	assert_false(sim.remove(first), "already gone")
+	var next := sim.add(HostDevice.new())
+	assert_ne(next, first)

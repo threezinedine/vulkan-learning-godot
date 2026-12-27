@@ -55,3 +55,14 @@ func test_hardware_then_software() -> void:
 	assert_true(allocated)
 	assert_eq(texture.heap_id, shelves.id)
 	assert_eq(shelves.used, 64)
+
+	# 3. Clean up in order: free the memory, then destroy the texture.
+	var texture_id := texture.id
+	assert_true(device.free_memory(texture))
+	assert_eq(shelves.used, 0, "the shelving is empty again")
+	assert_eq(texture.heap_id, -1)
+
+	assert_true(device.destroy_texture(texture))
+	assert_null(sim.get_object(texture_id), "the texture is gone")
+	assert_eq(sim.find_all(GpuTexture).size(), 0)
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4, "back to device + gates only")

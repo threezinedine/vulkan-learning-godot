@@ -96,3 +96,45 @@ func test_allocate_memory_fails_when_the_heap_is_full() -> void:
 	assert_false(device.allocate_memory(too_big, storehouse))
 	assert_eq(too_big.heap_id, -1)
 	assert_eq(storehouse.used, 16)
+
+
+func test_free_memory_gives_the_cells_back() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware))
+	var shelves: DeviceLocalMemory = hardware.find_all(DeviceLocalMemory)[0]
+	var texture := device.create_texture(8, 8)
+	device.allocate_memory(texture, shelves)
+	assert_eq(shelves.used, 64)
+	assert_true(device.free_memory(texture))
+	assert_eq(shelves.used, 0)
+	assert_eq(texture.heap_id, -1)
+
+
+func test_free_memory_twice_is_refused() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware))
+	var texture := device.create_texture(2, 2)
+	assert_false(device.free_memory(texture))
+	assert_push_error("no memory to free")
+
+
+func test_destroy_texture_removes_it() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware))
+	var texture := device.create_texture(2, 2)
+	var texture_id := texture.id
+	assert_true(device.destroy_texture(texture))
+	assert_null(hardware.get_object(texture_id))
+	assert_eq(hardware.find_all(GpuTexture).size(), 0)
+
+
+func test_destroy_texture_with_memory_is_refused() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware))
+	var shelves: DeviceLocalMemory = hardware.find_all(DeviceLocalMemory)[0]
+	var texture := device.create_texture(2, 2)
+	device.allocate_memory(texture, shelves)
+	assert_false(device.destroy_texture(texture))
+	assert_push_error("free the texture's memory before destroying it")
+	assert_not_null(hardware.get_object(texture.id), "still there")
+	assert_eq(shelves.used, 4, "its cells are still taken")

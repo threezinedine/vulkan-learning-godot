@@ -82,6 +82,26 @@ func allocate_memory(texture: GpuTexture, heap: MemoryHeap) -> bool:
 	return true
 
 
+## Gives the texture's cells back to its heap. Returns false if it had no memory.
+func free_memory(texture: GpuTexture) -> bool:
+	if texture.heap_id == -1:
+		push_error("SoftwareBuilder: texture has no memory to free")
+		return false
+	var heap: MemoryHeap = _sim.get_object(texture.heap_id)
+	heap.used -= texture.width * texture.height
+	texture.heap_id = -1
+	return true
+
+
+## Removes the texture from the world. Its memory must be freed first, so no
+## shelf space is lost. Returns false (and keeps it) if it still has memory.
+func destroy_texture(texture: GpuTexture) -> bool:
+	if texture.heap_id != -1:
+		push_error("SoftwareBuilder: free the texture's memory before destroying it")
+		return false
+	return _sim.remove(texture.id)
+
+
 ## Hands out the finished simulator.
 func build() -> Simulator:
 	return _sim
