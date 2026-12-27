@@ -124,8 +124,9 @@ then the scenes on top.
 - [x] Squirrels and their ledgers (command pools and buffers)
 - [x] Frog's stamp (submit) and counting every step: each vertex, each triangle, each cell
 - [x] Running the work one step at a time, or many in a row
-- [x] Framebuffers and rounds of rendering, with load and store ops
-- [ ] The steps really painting the board
+- [x] Framebuffers and rounds of rendering
+- [x] Clearing really paints the board, cell by cell
+- [ ] Drawing really paints the triangle
 - [ ] The town on screen, with every character at work
 
 ---

@@ -50,9 +50,7 @@ func test_hardware_then_software() -> void:
 
 	var vertices_count := 3
 	var vertex_offset := 0
-	# DONT_CARE: clear() below wipes the board anyway, so no need to fetch it.
-	# STORE: keep the finished picture.
-	command_buffer.start_rendering(framebuffer, CommandBuffer.LoadOp.DONT_CARE, CommandBuffer.StoreOp.STORE)
+	command_buffer.start_rendering(framebuffer)
 	command_buffer.bind_pipeline(pipeline)
 	command_buffer.clear()
 	command_buffer.draw_vertices(vertices_count, vertex_offset)
@@ -85,30 +83,40 @@ func test_hardware_then_software() -> void:
 	#   ...#....
 	#   ...#....
 	assert_eq(step_count,
-		0        # load op DONT_CARE: nothing to do
-		+ 64     # clear: 1 per cell of the 8x8 board
+		64       # clear: 1 per cell of the 8x8 board
 		+ 1      # vertex input: bind the vertices
 		+ 1      # input assembly: 3 vertices -> 1 triangle
 		+ 3      # vertex shader: 1 per vertex
 		+ 1 + 1  # viewport, scissor: 1 per triangle
 		+ 1 + 1  # culling, rasterization: 1 per triangle
 		+ 13     # fragment shader: 1 per covered cell
-		+ 13     # color output: 1 per covered cell
-		+ 64)    # store op STORE: write out every cell
+		+ 13)    # color output: 1 per covered cell
 	var steps := device.get_steps()
 	assert_eq(steps[0].description, "board writer: clear cell (0, 0)")
 	assert_eq(steps[66].description, "vertex shader: vertex 0")
-	assert_eq(steps[-65].cell, Vector2i(3, 5), "the last cell colored is the bottom tip")
-	assert_eq(steps[-1].description, "store op: write out cell (7, 7)")
+	assert_eq(steps[-1].cell, Vector2i(3, 5), "the last cell colored is the bottom tip")
+
+	# Nothing has run yet: the board is still blank (transparent).
+	assert_eq(texture.pixels.size(), 64)
+	assert_eq(texture.pixels[0], Color.TRANSPARENT)
 
 	# Run 1 step, then 63 in a row: the whole board is cleared.
 	var first := device.step()
 	assert_eq(first.size(), 1)
 	assert_eq(first[0].description, "board writer: clear cell (0, 0)")
+
+	# assert first pixel of the texture be cleared
+	assert_eq(texture.pixels[0], Color.BLACK, "cell (0, 0) is cleared")
+	assert_eq(texture.pixels[1], Color.TRANSPARENT, "cell (1, 0) is not yet")
+
 	var rest_of_clear := device.step(63)
 	assert_eq(rest_of_clear.size(), 63)
 	assert_eq(rest_of_clear[-1].description, "board writer: clear cell (7, 7)")
 	assert_eq(device.get_step_counts(), step_count - 64)
+
+	# assert all pixels are cleared
+	for i in texture.pixels.size():
+		assert_eq(texture.pixels[i], Color.BLACK, "cell %d is cleared" % i)
 
 	# Run the rest: asking for more than is left just finishes, and the
 	# finished command buffer leaves the gate.

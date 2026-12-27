@@ -25,10 +25,10 @@ func before_each() -> void:
 
 
 ## A buffer that clears the board (64 steps), then draws the triangle (35
-## steps) if draw is true. Load and store ops are DONT_CARE: no steps.
+## steps) if draw is true.
 func _clearing_buffer(draw: bool = false) -> CommandBuffer:
 	var buffer := _graphics_pool.allocate_command_buffer()
-	buffer.start_rendering(_framebuffer, CommandBuffer.LoadOp.DONT_CARE, CommandBuffer.StoreOp.DONT_CARE)
+	buffer.start_rendering(_framebuffer)
 	buffer.bind_pipeline(_pipeline)
 	buffer.clear()
 	if draw:
@@ -113,3 +113,49 @@ func test_submitting_while_running_adds_to_the_end() -> void:
 	_device.step(10)
 	queue.submit(_clearing_buffer())
 	assert_eq(_device.get_step_counts(), 54 + 64)
+
+
+func test_a_new_texture_is_blank() -> void:
+	var texture := _device.create_texture(3, 2)
+	assert_eq(texture.pixels.size(), 6)
+	for pixel in texture.pixels:
+		assert_eq(pixel, Color.TRANSPARENT)
+
+
+func test_clear_steps_paint_the_board_one_cell_at_a_time() -> void:
+	var board: GpuTexture = _device.build().get_object(_framebuffer.texture_id)
+	_device.get_queue(GraphicsQueue).submit(_clearing_buffer())
+	_device.step(9)
+	# Row 0 and the first cell of row 1 are black; the rest is untouched.
+	for i in 9:
+		assert_eq(board.pixels[i], Color.BLACK)
+	assert_eq(board.pixels[9], Color.TRANSPARENT)
+
+
+func test_clear_uses_its_own_color() -> void:
+	var board: GpuTexture = _device.build().get_object(_framebuffer.texture_id)
+	var buffer := _graphics_pool.allocate_command_buffer()
+	buffer.start_rendering(_framebuffer)
+	buffer.bind_pipeline(_pipeline)
+	buffer.clear(Color.WHITE)
+	buffer.end_rendering()
+	_device.get_queue(GraphicsQueue).submit(buffer)
+	_device.step(64)
+	assert_eq(board.pixels[0], Color.WHITE)
+	assert_eq(board.pixels[63], Color.WHITE)
+
+
+func test_counting_and_listing_steps_paint_nothing() -> void:
+	var board: GpuTexture = _device.build().get_object(_framebuffer.texture_id)
+	_device.get_queue(GraphicsQueue).submit(_clearing_buffer())
+	_device.get_step_counts()
+	_device.get_steps()
+	assert_eq(board.pixels[0], Color.TRANSPARENT)
+
+
+func test_every_step_knows_its_command() -> void:
+	var buffer := _clearing_buffer(true)
+	var steps := _device.plan_steps(buffer)
+	assert_true(steps[0].command is ClearCommand)
+	assert_true(steps[-1].command is DrawCommand)
+	assert_same(steps[0].command, buffer.commands[2])

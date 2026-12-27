@@ -5,8 +5,7 @@
 class_name PipelineStep
 extends RefCounted
 
-## Id of the StageData (station) that works in this step. -1 for steps no
-## station does, such as a framebuffer's load and store ops.
+## Id of the StageData (station) that works in this step.
 var stage_id: int = -1
 
 ## Index of the command in the command buffer this step belongs to.
@@ -18,6 +17,12 @@ var item_index: int = -1
 
 ## The board cell, for steps that work on one cell (fragment, color output).
 var cell: Vector2i = Vector2i(-1, -1)
+
+## Id of the GpuTexture this step draws on (the open round's framebuffer).
+var texture_id: int = -1
+
+## The command this step belongs to; it does the step's work.
+var command: Command
 
 ## Short text for the player, e.g. "vertex shader: vertex 2".
 var description: String = ""

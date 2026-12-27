@@ -67,6 +67,8 @@ func create_texture(width: int, height: int) -> GpuTexture:
 	texture.logical_device_id = logical_device.id
 	texture.width = width
 	texture.height = height
+	texture.pixels.resize(width * height)
+	texture.pixels.fill(Color.TRANSPARENT)
 	_sim.add(texture)
 	return texture
 
@@ -141,52 +143,20 @@ func create_command_pool(queue: Queue) -> CommandPool:
 	return pool
 
 
-## Every step command_buffer takes, in order. Clears and draws must sit
-## between start_rendering and end_rendering, and run on the pipeline bound
-## before them; they draw into the framebuffer's linked texture.
+## Every step command_buffer takes, in order. Each command checks it can run
+## where it is (enter), then says which steps it takes (plan_steps); every
+## step remembers its command, which does the step's work when it runs.
 func plan_steps(command_buffer: CommandBuffer) -> Array[PipelineStep]:
 	var steps: Array[PipelineStep] = []
-	var pipeline: GraphicsPipeline = null
-	var framebuffer: Framebuffer = null
-	var store_op := CommandBuffer.StoreOp.DONT_CARE
+	var state := RenderState.new(_sim)
 	for command_index in command_buffer.commands.size():
 		var command := command_buffer.commands[command_index]
-		if command is StartRenderingCommand:
-			if framebuffer != null:
-				push_error("SoftwareBuilder: end_rendering before starting again")
-				return []
-			framebuffer = _sim.get_object(command.framebuffer_id)
-			if framebuffer.texture_id == -1:
-				push_error("SoftwareBuilder: link a texture into the framebuffer before rendering")
-				return []
-			store_op = command.store_op
-			match command.load_op:
-				CommandBuffer.LoadOp.LOAD:
-					steps.append_array(_every_cell(framebuffer, command_index, "load op: fetch cell %s"))
-				CommandBuffer.LoadOp.CLEAR:
-					steps.append_array(_every_cell(framebuffer, command_index, "load op: clear cell %s"))
-		elif command is EndRenderingCommand:
-			if framebuffer == null:
-				push_error("SoftwareBuilder: end_rendering without start_rendering")
-				return []
-			if store_op == CommandBuffer.StoreOp.STORE:
-				steps.append_array(_every_cell(framebuffer, command_index, "store op: write out cell %s"))
-			framebuffer = null
-		elif command is BindPipelineCommand:
-			pipeline = _sim.get_object(command.pipeline_id)
-		elif framebuffer == null:
-			push_error("SoftwareBuilder: clear and draw only between start_rendering and end_rendering")
+		if not command.enter(state):
 			return []
-		elif pipeline == null:
-			push_error("SoftwareBuilder: bind a pipeline before clearing or drawing")
-			return []
-		elif command is ClearCommand:
-			steps.append_array(pipeline.plan_clear(command_index, Vector2i(framebuffer.width, framebuffer.height)))
-		elif command is DrawCommand:
-			steps.append_array(pipeline.plan_draw(command, command_index))
-		else:
-			push_error("SoftwareBuilder: no steps for %s" % command.get_script().get_global_name())
-	if framebuffer != null:
+		for command_step in command.plan_steps(state, command_index):
+			command_step.command = command
+			steps.append(command_step)
+	if state.framebuffer != null:
 		push_error("SoftwareBuilder: the command buffer never calls end_rendering")
 	return steps
 
@@ -211,8 +181,9 @@ func get_step_counts() -> int:
 	return get_steps().size()
 
 
-## Runs the next count steps (just 1 by default) and returns them. Stops early
-## when everything submitted is finished; a finished command buffer leaves its
+## Runs the next count steps (just 1 by default) and returns them: each step's
+## command does its work (a clear step paints its cell). Stops early when
+## everything submitted is finished; a finished command buffer leaves its
 ## queue.
 func step(count: int = 1) -> Array[PipelineStep]:
 	var done: Array[PipelineStep] = []
@@ -222,7 +193,9 @@ func step(count: int = 1) -> Array[PipelineStep]:
 			break
 		var steps := _current_plan(queue.submitted[0])
 		if _current_done < steps.size():
-			done.append(steps[_current_done])
+			var next := steps[_current_done]
+			next.command.run_step(next, _sim)
+			done.append(next)
 			_current_done += 1
 		if _current_done >= steps.size():
 			queue.submitted.pop_front()
@@ -286,16 +259,3 @@ func _current_plan(command_buffer: CommandBuffer) -> Array[PipelineStep]:
 	if _current_steps.is_empty() and _current_done == 0:
 		_current_steps = plan_steps(command_buffer)
 	return _current_steps
-
-
-## One step per cell of framebuffer, row by row, done by no station.
-func _every_cell(framebuffer: Framebuffer, command_index: int, description: String) -> Array[PipelineStep]:
-	var steps: Array[PipelineStep] = []
-	for y in framebuffer.height:
-		for x in framebuffer.width:
-			var cell_step := PipelineStep.new()
-			cell_step.command_index = command_index
-			cell_step.cell = Vector2i(x, y)
-			cell_step.description = description % cell_step.cell
-			steps.append(cell_step)
-	return steps

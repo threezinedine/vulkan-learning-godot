@@ -31,8 +31,7 @@ func _builder(shader: VertexShader = StaticDataVertexShader.new()) -> PipelineBu
 
 
 ## Wraps the recorded commands in a round of rendering into the 8x8
-## framebuffer (load and store ops DONT_CARE, so they add no steps) with
-## pipeline bound first, then counts.
+## framebuffer with pipeline bound first, then counts.
 func _count(pipeline: GraphicsPipeline) -> int:
 	return _plan(pipeline).size()
 
@@ -40,8 +39,6 @@ func _count(pipeline: GraphicsPipeline) -> int:
 func _plan(pipeline: GraphicsPipeline) -> Array[PipelineStep]:
 	var start := StartRenderingCommand.new()
 	start.framebuffer_id = _framebuffer.id
-	start.load_op = CommandBuffer.LoadOp.DONT_CARE
-	start.store_op = CommandBuffer.StoreOp.DONT_CARE
 	_buffer.commands.push_front(_bind(pipeline))
 	_buffer.commands.push_front(start)
 	_buffer.end_rendering()
@@ -72,7 +69,7 @@ func test_clear_takes_one_step_per_cell() -> void:
 
 
 func test_clear_or_draw_without_a_bound_pipeline_is_refused() -> void:
-	_buffer.start_rendering(_framebuffer, CommandBuffer.LoadOp.DONT_CARE, CommandBuffer.StoreOp.DONT_CARE)
+	_buffer.start_rendering(_framebuffer)
 	_buffer.clear()
 	_buffer.end_rendering()
 	assert_eq(_device.plan_steps(_buffer).size(), 0)
