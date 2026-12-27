@@ -1,5 +1,5 @@
 extends GutTest
-## Simulator: ids, lookup and the default world.
+## Simulator: ids, lookup and the default hardware.
 
 
 func test_add_hands_out_growing_ids() -> void:
@@ -26,8 +26,8 @@ func test_find_all_includes_subclasses() -> void:
 	assert_eq(sim.find_all(MemoryHeap).size(), 1)
 
 
-func test_default_world() -> void:
-	var sim := SimulatorBuilder.default_world()
+func test_default_hardware() -> void:
+	var sim := HardwareBuilder.default_hardware()
 	assert_eq(sim.find_all(HostDevice).size(), 1)
 
 	var gpus := sim.find_all(PhysicalDevice)
@@ -43,9 +43,9 @@ func test_default_world() -> void:
 		assert_true(sim.get_object(heap_id) is MemoryHeap)
 
 
-func test_two_default_worlds_are_identical() -> void:
-	var first := SimulatorBuilder.default_world()
-	var second := SimulatorBuilder.default_world()
+func test_two_default_hardware_builds_are_identical() -> void:
+	var first := HardwareBuilder.default_hardware()
+	var second := HardwareBuilder.default_hardware()
 	assert_eq(first.objects.keys(), second.objects.keys())
 	for object_id in first.objects:
 		assert_eq(first.objects[object_id].get_script(), second.objects[object_id].get_script())

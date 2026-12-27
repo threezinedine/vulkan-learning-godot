@@ -1,14 +1,14 @@
 extends GutTest
-## SimulatorBuilder: chaining, where pieces attach, and build().
+## HardwareBuilder: chaining, where pieces attach, and build().
 
 
 func test_empty_builder_gives_empty_simulator() -> void:
-	var sim := SimulatorBuilder.new().build()
+	var sim := HardwareBuilder.new().build()
 	assert_eq(sim.objects.size(), 0)
 
 
 func test_with_methods_return_the_builder_for_chaining() -> void:
-	var builder := SimulatorBuilder.new()
+	var builder := HardwareBuilder.new()
 	assert_same(builder.with_host(), builder)
 	assert_same(builder.with_gpu("Shop"), builder)
 	assert_same(builder.with_graphics_queue(), builder)
@@ -16,7 +16,7 @@ func test_with_methods_return_the_builder_for_chaining() -> void:
 
 
 func test_queues_and_memory_attach_to_the_last_gpu() -> void:
-	var sim := (SimulatorBuilder.new()
+	var sim := (HardwareBuilder.new()
 		.with_gpu("Big print shop", PhysicalDevice.Kind.DISCRETE)
 			.with_graphics_queue(2)
 			.with_device_local_memory(64)
@@ -44,7 +44,7 @@ func test_queues_and_memory_attach_to_the_last_gpu() -> void:
 
 
 func test_build_hands_out_a_fresh_simulator_each_time() -> void:
-	var builder := SimulatorBuilder.new().with_host()
+	var builder := HardwareBuilder.new().with_host()
 	var first := builder.build()
 	var second := builder.with_host().with_host().build()
 	assert_eq(first.find_all(HostDevice).size(), 1)
@@ -52,8 +52,8 @@ func test_build_hands_out_a_fresh_simulator_each_time() -> void:
 	assert_ne(first, second)
 
 
-func test_default_world_shape() -> void:
-	var sim := SimulatorBuilder.default_world()
+func test_default_hardware_shape() -> void:
+	var sim := HardwareBuilder.default_hardware()
 	assert_eq(sim.find_all(HostDevice).size(), 1)
 	assert_eq(sim.find_all(PhysicalDevice).size(), 1)
 	assert_eq(sim.find_all(QueueFamily).size(), 3)

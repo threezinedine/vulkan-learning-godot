@@ -3,7 +3,7 @@
 ##
 ## For now it only keeps the world's objects and hands out ids. Steps, the
 ## action queue, the timeline and the processes will be added here one by one.
-## Build one with SimulatorBuilder.
+## Build one with HardwareBuilder.
 class_name Simulator
 extends RefCounted
 
@@ -38,4 +38,3 @@ func find_all(type: Object) -> Array[RefCounted]:
 		if is_instance_of(objects[object_id], type):
 			found.append(objects[object_id])
 	return found
-
