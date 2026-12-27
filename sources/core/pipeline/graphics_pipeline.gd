@@ -7,7 +7,7 @@
 ##
 ## A step is one station doing one piece of work. The logical device asks the
 ## bound pipeline for the steps of each command it runs:
-##   ClearCommand                 1 per cell of the board (board writer)
+##   ClearCommand                 1 per cell of the framebuffer (board writer)
 ##   DrawCommand, station by station:
 ##     vertex input               1 step (binds the vertices)
 ##     input assembly             1 per triangle (groups vertices)
@@ -39,12 +39,13 @@ var stage_ids: Array[int] = []
 var stages: Array[StageData] = []
 
 
-## The steps of a clear: the board writer wipes every cell, row by row.
-func plan_clear(command_index: int) -> Array[PipelineStep]:
+## The steps of a clear: the board writer wipes every cell of a board of
+## size cells, row by row.
+func plan_clear(command_index: int, size: Vector2i) -> Array[PipelineStep]:
 	var steps: Array[PipelineStep] = []
 	var output: ColorOutputStage = _stage(ColorOutputStage)
-	for y in output.target_size.y:
-		for x in output.target_size.x:
+	for y in size.y:
+		for x in size.x:
 			var cell := Vector2i(x, y)
 			_add_cell(steps, output, command_index, cell, "board writer: clear cell %s" % cell)
 	return steps

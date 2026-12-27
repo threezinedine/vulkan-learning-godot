@@ -8,6 +8,7 @@ extends GutTest
 
 var _device: SoftwareBuilder
 var _board: GpuTexture
+var _framebuffer: Framebuffer
 var _buffer: CommandBuffer
 
 
@@ -15,6 +16,8 @@ func before_each() -> void:
 	var hardware := HardwareBuilder.default_hardware()
 	_device = SoftwareBuilder.new(hardware, hardware.find_all(PhysicalDevice)[0])
 	_board = _device.create_texture(8, 8)
+	_framebuffer = _device.create_frame_buffer(8, 8)
+	_framebuffer.link(_board)
 	_buffer = _device.create_command_pool(_device.get_queue(GraphicsQueue)).allocate_command_buffer()
 
 
@@ -27,13 +30,21 @@ func _builder(shader: VertexShader = StaticDataVertexShader.new()) -> PipelineBu
 		.color_output(_board))
 
 
-## Records a bind of pipeline at the start of the buffer, then counts.
+## Wraps the recorded commands in a round of rendering into the 8x8
+## framebuffer (load and store ops DONT_CARE, so they add no steps) with
+## pipeline bound first, then counts.
 func _count(pipeline: GraphicsPipeline) -> int:
 	return _plan(pipeline).size()
 
 
 func _plan(pipeline: GraphicsPipeline) -> Array[PipelineStep]:
+	var start := StartRenderingCommand.new()
+	start.framebuffer_id = _framebuffer.id
+	start.load_op = CommandBuffer.LoadOp.DONT_CARE
+	start.store_op = CommandBuffer.StoreOp.DONT_CARE
 	_buffer.commands.push_front(_bind(pipeline))
+	_buffer.commands.push_front(start)
+	_buffer.end_rendering()
 	return _device.plan_steps(_buffer)
 
 
@@ -61,7 +72,9 @@ func test_clear_takes_one_step_per_cell() -> void:
 
 
 func test_clear_or_draw_without_a_bound_pipeline_is_refused() -> void:
+	_buffer.start_rendering(_framebuffer, CommandBuffer.LoadOp.DONT_CARE, CommandBuffer.StoreOp.DONT_CARE)
 	_buffer.clear()
+	_buffer.end_rendering()
 	assert_eq(_device.plan_steps(_buffer).size(), 0)
 	assert_push_error("bind a pipeline before clearing or drawing")
 
@@ -107,10 +120,10 @@ func test_steps_add_up_over_commands() -> void:
 	_buffer.draw_vertices(3)
 	var steps := _plan(_builder().build(_device))
 	assert_eq(steps.size(), 64 + 35 + 35)
-	# Command 0 is the bind, which takes no steps.
-	assert_eq(steps[0].command_index, 1)
-	assert_eq(steps[64].command_index, 2)
-	assert_eq(steps[-1].command_index, 3)
+	# Commands 0 and 1 are start rendering and the bind: no steps.
+	assert_eq(steps[0].command_index, 2)
+	assert_eq(steps[64].command_index, 3)
+	assert_eq(steps[-1].command_index, 4)
 
 
 func test_culled_triangle_stops_before_rasterization() -> void:

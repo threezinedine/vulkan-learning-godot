@@ -5,7 +5,8 @@
 class_name PipelineStep
 extends RefCounted
 
-## Id of the StageData (station) that works in this step.
+## Id of the StageData (station) that works in this step. -1 for steps no
+## station does, such as a framebuffer's load and store ops.
 var stage_id: int = -1
 
 ## Index of the command in the command buffer this step belongs to.

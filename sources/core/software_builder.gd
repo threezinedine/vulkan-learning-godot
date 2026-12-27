@@ -122,6 +122,16 @@ func create_graphics_pipeline(stages: Array[StageData]) -> GraphicsPipeline:
 	return pipeline
 
 
+## Makes an empty framebuffer of width x height cells; link a texture into it.
+func create_frame_buffer(width: int, height: int) -> Framebuffer:
+	var framebuffer := Framebuffer.new()
+	framebuffer.logical_device_id = logical_device.id
+	framebuffer.width = width
+	framebuffer.height = height
+	_sim.add(framebuffer)
+	return framebuffer
+
+
 ## Makes a command pool whose buffers go to the same kind of gate as queue.
 func create_command_pool(queue: Queue) -> CommandPool:
 	var pool := CommandPool.new()
@@ -131,24 +141,53 @@ func create_command_pool(queue: Queue) -> CommandPool:
 	return pool
 
 
-## Every step command_buffer takes, in order. Clears and draws run on the
-## pipeline bound before them.
+## Every step command_buffer takes, in order. Clears and draws must sit
+## between start_rendering and end_rendering, and run on the pipeline bound
+## before them; they draw into the framebuffer's linked texture.
 func plan_steps(command_buffer: CommandBuffer) -> Array[PipelineStep]:
 	var steps: Array[PipelineStep] = []
 	var pipeline: GraphicsPipeline = null
+	var framebuffer: Framebuffer = null
+	var store_op := CommandBuffer.StoreOp.DONT_CARE
 	for command_index in command_buffer.commands.size():
 		var command := command_buffer.commands[command_index]
-		if command is BindPipelineCommand:
+		if command is StartRenderingCommand:
+			if framebuffer != null:
+				push_error("SoftwareBuilder: end_rendering before starting again")
+				return []
+			framebuffer = _sim.get_object(command.framebuffer_id)
+			if framebuffer.texture_id == -1:
+				push_error("SoftwareBuilder: link a texture into the framebuffer before rendering")
+				return []
+			store_op = command.store_op
+			match command.load_op:
+				CommandBuffer.LoadOp.LOAD:
+					steps.append_array(_every_cell(framebuffer, command_index, "load op: fetch cell %s"))
+				CommandBuffer.LoadOp.CLEAR:
+					steps.append_array(_every_cell(framebuffer, command_index, "load op: clear cell %s"))
+		elif command is EndRenderingCommand:
+			if framebuffer == null:
+				push_error("SoftwareBuilder: end_rendering without start_rendering")
+				return []
+			if store_op == CommandBuffer.StoreOp.STORE:
+				steps.append_array(_every_cell(framebuffer, command_index, "store op: write out cell %s"))
+			framebuffer = null
+		elif command is BindPipelineCommand:
 			pipeline = _sim.get_object(command.pipeline_id)
+		elif framebuffer == null:
+			push_error("SoftwareBuilder: clear and draw only between start_rendering and end_rendering")
+			return []
 		elif pipeline == null:
 			push_error("SoftwareBuilder: bind a pipeline before clearing or drawing")
 			return []
 		elif command is ClearCommand:
-			steps.append_array(pipeline.plan_clear(command_index))
+			steps.append_array(pipeline.plan_clear(command_index, Vector2i(framebuffer.width, framebuffer.height)))
 		elif command is DrawCommand:
 			steps.append_array(pipeline.plan_draw(command, command_index))
 		else:
 			push_error("SoftwareBuilder: no steps for %s" % command.get_script().get_global_name())
+	if framebuffer != null:
+		push_error("SoftwareBuilder: the command buffer never calls end_rendering")
 	return steps
 
 
@@ -247,3 +286,16 @@ func _current_plan(command_buffer: CommandBuffer) -> Array[PipelineStep]:
 	if _current_steps.is_empty() and _current_done == 0:
 		_current_steps = plan_steps(command_buffer)
 	return _current_steps
+
+
+## One step per cell of framebuffer, row by row, done by no station.
+func _every_cell(framebuffer: Framebuffer, command_index: int, description: String) -> Array[PipelineStep]:
+	var steps: Array[PipelineStep] = []
+	for y in framebuffer.height:
+		for x in framebuffer.width:
+			var step := PipelineStep.new()
+			step.command_index = command_index
+			step.cell = Vector2i(x, y)
+			step.description = description % step.cell
+			steps.append(step)
+	return steps

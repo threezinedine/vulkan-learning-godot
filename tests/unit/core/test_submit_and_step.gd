@@ -4,27 +4,36 @@ extends GutTest
 
 var _device: SoftwareBuilder
 var _pipeline: GraphicsPipeline
+var _framebuffer: Framebuffer
 var _graphics_pool: CommandPool
 
 
 func before_each() -> void:
 	var hardware := HardwareBuilder.default_hardware()
 	_device = SoftwareBuilder.new(hardware, hardware.find_all(PhysicalDevice)[0])
+	var board := _device.create_texture(8, 8)
 	_pipeline = (PipelineBuilder.new()
 		.vertex_input().input_assembly()
 		.vertex_shader(StaticDataVertexShader.new())
 		.rasterization()
 		.fragment_shader(ColorFragmentShader.new())
-		.color_output(_device.create_texture(8, 8))
+		.color_output(board)
 		.build(_device))
+	_framebuffer = _device.create_frame_buffer(8, 8)
+	_framebuffer.link(board)
 	_graphics_pool = _device.create_command_pool(_device.get_queue(GraphicsQueue))
 
 
-## A buffer that clears the board (64 steps).
-func _clearing_buffer() -> CommandBuffer:
+## A buffer that clears the board (64 steps), then draws the triangle (35
+## steps) if draw is true. Load and store ops are DONT_CARE: no steps.
+func _clearing_buffer(draw: bool = false) -> CommandBuffer:
 	var buffer := _graphics_pool.allocate_command_buffer()
+	buffer.start_rendering(_framebuffer, CommandBuffer.LoadOp.DONT_CARE, CommandBuffer.StoreOp.DONT_CARE)
 	buffer.bind_pipeline(_pipeline)
 	buffer.clear()
+	if draw:
+		buffer.draw_vertices(3)
+	buffer.end_rendering()
 	return buffer
 
 
@@ -78,8 +87,7 @@ func test_finished_buffer_leaves_the_gate() -> void:
 func test_separate_buffers_run_one_after_another() -> void:
 	var queue := _device.get_queue(GraphicsQueue)
 	var first := _clearing_buffer()
-	var second := _clearing_buffer()
-	second.draw_vertices(3)
+	var second := _clearing_buffer(true)
 	queue.submit(first)
 	queue.submit(second)
 	assert_eq(_device.get_step_counts(), 64 + 64 + 35)

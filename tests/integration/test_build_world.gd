@@ -42,21 +42,31 @@ func test_hardware_then_software() -> void:
 		.color_output(texture)
 		.build(device))
 
+	var framebuffer := device.create_frame_buffer(8, 8)
+	assert_true(framebuffer.link(texture))
+
 	var command_pool := device.create_command_pool(graphic_queue)
 	var command_buffer := command_pool.allocate_command_buffer()
 
 	var vertices_count := 3
 	var vertex_offset := 0
+	# DONT_CARE: clear() below wipes the board anyway, so no need to fetch it.
+	# STORE: keep the finished picture.
+	command_buffer.start_rendering(framebuffer, CommandBuffer.LoadOp.DONT_CARE, CommandBuffer.StoreOp.STORE)
 	command_buffer.bind_pipeline(pipeline)
 	command_buffer.clear()
 	command_buffer.draw_vertices(vertices_count, vertex_offset)
+	command_buffer.end_rendering()
 
-	# Recording only writes lines in the ledger: bind, clear, then draw.
-	assert_eq(command_buffer.commands.size(), 3)
-	assert_true(command_buffer.commands[0] is BindPipelineCommand)
-	assert_true(command_buffer.commands[1] is ClearCommand)
-	assert_true(command_buffer.commands[2] is DrawCommand)
-	assert_eq(command_buffer.commands[2].vertex_count, 3)
+	# Recording only writes lines in the ledger: start, bind, clear, draw, end.
+	assert_eq(command_buffer.commands.size(), 5)
+	assert_true(command_buffer.commands[0] is StartRenderingCommand)
+	assert_true(command_buffer.commands[1] is BindPipelineCommand)
+	assert_true(command_buffer.commands[2] is ClearCommand)
+	assert_true(command_buffer.commands[3] is DrawCommand)
+	assert_true(command_buffer.commands[4] is EndRenderingCommand)
+	assert_eq(command_buffer.commands[3].vertex_count, 3)
+	assert_eq(command_buffer.commands[0].framebuffer_id, framebuffer.id)
 	assert_eq(command_pool.queue_family_id, graphic_queue.family_id)
 
 	# Nothing is submitted yet, so the device has nothing to run.
@@ -75,18 +85,21 @@ func test_hardware_then_software() -> void:
 	#   ...#....
 	#   ...#....
 	assert_eq(step_count,
-		64       # clear: 1 per cell of the 8x8 board
+		0        # load op DONT_CARE: nothing to do
+		+ 64     # clear: 1 per cell of the 8x8 board
 		+ 1      # vertex input: bind the vertices
 		+ 1      # input assembly: 3 vertices -> 1 triangle
 		+ 3      # vertex shader: 1 per vertex
 		+ 1 + 1  # viewport, scissor: 1 per triangle
 		+ 1 + 1  # culling, rasterization: 1 per triangle
 		+ 13     # fragment shader: 1 per covered cell
-		+ 13)    # color output: 1 per covered cell
+		+ 13     # color output: 1 per covered cell
+		+ 64)    # store op STORE: write out every cell
 	var steps := device.get_steps()
 	assert_eq(steps[0].description, "board writer: clear cell (0, 0)")
 	assert_eq(steps[66].description, "vertex shader: vertex 0")
-	assert_eq(steps[-1].cell, Vector2i(3, 5), "the last cell written is the bottom tip")
+	assert_eq(steps[-65].cell, Vector2i(3, 5), "the last cell colored is the bottom tip")
+	assert_eq(steps[-1].description, "store op: write out cell (7, 7)")
 
 	# Run 1 step, then 63 in a row: the whole board is cleared.
 	var first := device.step()
@@ -107,8 +120,8 @@ func test_hardware_then_software() -> void:
 
 	# The hardware is all still there, plus the logical device, the gates it
 	# opened (2 graphics + 1 transfer + 1 present), the texture, and the
-	# pipeline with its 8 stations, and the command pool.
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 8 + 1)
+	# pipeline with its 8 stations, the framebuffer and the command pool.
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 8 + 1 + 1)
 	assert_eq(sim.find_all(PhysicalDevice).size(), 1)
 	assert_eq(sim.find_all(QueueFamily).size(), 3)
 	assert_eq(sim.find_all(MemoryHeap).size(), 2)
@@ -170,4 +183,4 @@ func test_hardware_then_software() -> void:
 	assert_true(device.destroy_texture(texture))
 	assert_null(sim.get_object(texture_id), "the texture is gone")
 	assert_eq(sim.find_all(GpuTexture).size(), 0)
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 8 + 1, "device, gates, pipeline and pool remain")
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 8 + 1 + 1, "device, gates, pipeline, framebuffer and pool remain")
