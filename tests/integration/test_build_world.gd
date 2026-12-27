@@ -20,9 +20,13 @@ func test_hardware_then_software() -> void:
 	var gpu: PhysicalDevice = hardware.find_all(PhysicalDevice)[0]
 	var device := SoftwareBuilder.new(hardware, gpu)
 	var sim := device.build()
+	var transfer_queue := device.get_queue(TransferQueue)
+	var graphic_queue := device.get_queue(GraphicsQueue)
+	var present_queue := device.get_queue(PresentQueue)
 
-	# The hardware is all still there, plus exactly one new object.
-	assert_eq(sim.objects.size(), hardware_count + 1)
+	# The hardware is all still there, plus the logical device and the gates it
+	# opened: 2 graphics + 1 transfer + 1 present.
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4)
 	assert_eq(sim.find_all(PhysicalDevice).size(), 1)
 	assert_eq(sim.find_all(QueueFamily).size(), 3)
 	assert_eq(sim.find_all(MemoryHeap).size(), 2)
@@ -33,3 +37,12 @@ func test_hardware_then_software() -> void:
 	assert_eq(device.logical_device.physical_device_id, gpu.id)
 	# The logical device is created after the hardware, so its id comes last.
 	assert_eq(devices[0].id, hardware_count + 1)
+
+	# Gates are retrieved by type through the device.
+	assert_eq(device.logical_device.queue_ids.size(), 4)
+	assert_true(transfer_queue is TransferQueue)
+	assert_true(graphic_queue is GraphicsQueue)
+	assert_true(present_queue is PresentQueue)
+	assert_true(sim.get_object(transfer_queue.family_id) is TransferQueueFamily)
+	assert_true(sim.get_object(graphic_queue.family_id) is GraphicsQueueFamily)
+	assert_true(sim.get_object(present_queue.family_id) is PresentQueueFamily)

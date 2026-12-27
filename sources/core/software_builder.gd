@@ -1,14 +1,16 @@
 ## SoftwareBuilder: the program's hand on one GPU. Creating it creates the
-## logical device; later its create_* methods make things through that device
-## (command pools, buffers, ...), each returning the object it made.
+## logical device and opens its gates (queues); later its create_* methods make
+## things through that device (command pools, buffers, ...), each returning the
+## object it made.
 ##
 ##     var hardware := HardwareBuilder.default_hardware()
 ##     var gpu: PhysicalDevice = hardware.find_all(PhysicalDevice)[0]
-##     var device := SoftwareBuilder.new(hardware, gpu)
+##     var device := SoftwareBuilder.new(hardware, gpu, [GraphicsQueue])
+##     var main_gate: GraphicsQueue = device.get_queue(GraphicsQueue)
 ##     # later: var pool := device.create_command_pool(...)
 ##     var sim := device.build()
 ##
-## The LogicalDevice data object stays pure data; the functions live here.
+## The LogicalDevice and Queue data objects stay pure data; the functions live here.
 class_name SoftwareBuilder
 extends RefCounted
 
@@ -19,16 +21,69 @@ var logical_device: LogicalDevice
 var _sim: Simulator
 
 
-## Creates the logical device on physical_device, which must belong to hardware.
-func _init(hardware: Simulator, physical_device: PhysicalDevice) -> void:
+## Creates the logical device on physical_device, which must belong to hardware,
+## and opens every gate of the requested kinds (e.g. [GraphicsQueue]).
+## An empty queue_types opens every gate the GPU has.
+func _init(hardware: Simulator, physical_device: PhysicalDevice, queue_types: Array = []) -> void:
 	_sim = hardware
 	if hardware.get_object(physical_device.id) != physical_device:
 		push_error("SoftwareBuilder: physical_device is not part of this hardware")
 	logical_device = LogicalDevice.new()
 	logical_device.physical_device_id = physical_device.id
 	_sim.add(logical_device)
+	_open_queues(physical_device, queue_types)
+
+
+## The index-th gate of the given kind (e.g. GraphicsQueue), or null if the
+## device did not open such a gate.
+func get_queue(queue_type: Object, index: int = 0) -> Queue:
+	var queues := get_queues(queue_type)
+	if index < 0 or index >= queues.size():
+		return null
+	return queues[index]
+
+
+## Every gate of the given kind that the device opened, in order. Pass Queue to
+## get all of them.
+func get_queues(queue_type: Object) -> Array[Queue]:
+	var found: Array[Queue] = []
+	for queue_id in logical_device.queue_ids:
+		var queue: Queue = _sim.get_object(queue_id)
+		if is_instance_of(queue, queue_type):
+			found.append(queue)
+	return found
 
 
 ## Hands out the finished simulator.
 func build() -> Simulator:
 	return _sim
+
+
+func _open_queues(physical_device: PhysicalDevice, queue_types: Array) -> void:
+	var opened_types: Array = []
+	for family_id in physical_device.queue_family_ids:
+		var family: QueueFamily = _sim.get_object(family_id)
+		var queue_type := _queue_type_for(family)
+		if not queue_types.is_empty() and not queue_types.has(queue_type):
+			continue
+		opened_types.append(queue_type)
+		for i in family.queue_count:
+			var queue: Queue = queue_type.new()
+			queue.logical_device_id = logical_device.id
+			queue.family_id = family.id
+			queue.index = i
+			logical_device.queue_ids.append(_sim.add(queue))
+	for queue_type in queue_types:
+		if not opened_types.has(queue_type):
+			push_error("SoftwareBuilder: the GPU has no gate family for the requested queue type")
+
+
+## Which Queue subclass a gate of this family is.
+func _queue_type_for(family: QueueFamily) -> GDScript:
+	if family is GraphicsQueueFamily:
+		return GraphicsQueue
+	if family is TransferQueueFamily:
+		return TransferQueue
+	if family is PresentQueueFamily:
+		return PresentQueue
+	return Queue

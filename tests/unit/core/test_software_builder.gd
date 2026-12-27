@@ -27,3 +27,51 @@ func test_build_returns_the_same_simulator() -> void:
 	var hardware := HardwareBuilder.default_hardware()
 	var sim := SoftwareBuilder.new(hardware, _first_gpu(hardware)).build()
 	assert_same(sim, hardware)
+
+
+func test_no_queue_types_opens_every_gate_of_the_gpu() -> void:
+	# default hardware: graphics x2, transfer x1, present x1
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware))
+	assert_eq(device.logical_device.queue_ids.size(), 4)
+	assert_eq(device.get_queues(Queue).size(), 4)
+	assert_eq(hardware.find_all(Queue).size(), 4)
+
+
+func test_only_requested_gate_types_are_opened() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware), [GraphicsQueue])
+	assert_eq(device.get_queues(GraphicsQueue).size(), 2)
+	assert_eq(device.get_queues(TransferQueue).size(), 0)
+	assert_null(device.get_queue(PresentQueue))
+
+
+func test_get_queue_by_type_and_index() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware))
+	var second_main_gate := device.get_queue(GraphicsQueue, 1)
+	assert_not_null(second_main_gate)
+	assert_eq(second_main_gate.index, 1)
+	assert_true(hardware.get_object(second_main_gate.family_id) is GraphicsQueueFamily)
+	assert_eq(second_main_gate.logical_device_id, device.logical_device.id)
+	assert_null(device.get_queue(GraphicsQueue, 2), "only 2 main gates exist")
+
+
+func test_queues_know_their_family_and_index() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware), [TransferQueue, PresentQueue])
+	var copy_gate := device.get_queue(TransferQueue)
+	var present_gate := device.get_queue(PresentQueue)
+	assert_eq(copy_gate.index, 0)
+	assert_true(hardware.get_object(copy_gate.family_id) is TransferQueueFamily)
+	assert_true(hardware.get_object(present_gate.family_id) is PresentQueueFamily)
+
+
+func test_each_gate_is_the_queue_subclass_of_its_family() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware))
+	assert_true(device.get_queue(GraphicsQueue) is GraphicsQueue)
+	assert_true(device.get_queue(TransferQueue) is TransferQueue)
+	assert_true(device.get_queue(PresentQueue) is PresentQueue)
+	for queue in device.get_queues(Queue):
+		assert_true(queue is Queue, "every gate shares the Queue base")

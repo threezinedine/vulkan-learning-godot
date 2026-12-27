@@ -13,3 +13,6 @@ var id: int = -1
 
 ## Id of the PhysicalDevice (GPU) this logical device runs on.
 var physical_device_id: int = -1
+
+## Ids of the Queue objects (gates) this logical device opened.
+var queue_ids: Array[int] = []
