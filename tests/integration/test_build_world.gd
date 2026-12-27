@@ -28,17 +28,24 @@ func test_hardware_then_software() -> void:
 	var shelves: DeviceLocalMemory = sim.find_all(DeviceLocalMemory)[0]
 	var allocated := device.allocate_memory(texture, shelves)
 
+	var vertex_shader := StaticDataVertexShader.new(
+		PackedVector2Array([Vector2(1, 1), Vector2(6, 1), Vector2(3.5, 6)]),
+		PackedColorArray([Color.RED, Color.GREEN, Color.BLUE]))
+	var fragment_shader := ColorFragmentShader.new(Color.RED)
+
 	var pipeline := (PipelineBuilder.new()
 		.vertex_input()
 		.input_assembly(InputAssemblyStage.Topology.TRIANGLE_LIST)
+		.vertex_shader(vertex_shader)
 		.rasterization(RasterStage.CullMode.BACK)
+		.fragment_shader(fragment_shader)
 		.color_output(texture)
 		.build(device))
 
 	# The hardware is all still there, plus the logical device, the gates it
 	# opened (2 graphics + 1 transfer + 1 present), the texture, and the
-	# pipeline with its 4 stations.
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 4)
+	# pipeline with its 6 stations.
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 6)
 	assert_eq(sim.find_all(PhysicalDevice).size(), 1)
 	assert_eq(sim.find_all(QueueFamily).size(), 3)
 	assert_eq(sim.find_all(MemoryHeap).size(), 2)
@@ -64,17 +71,27 @@ func test_hardware_then_software() -> void:
 	assert_eq(texture.heap_id, shelves.id)
 	assert_eq(shelves.used, 64)
 
-	# The pipeline has its 4 stations in conveyor order, set up as asked.
+	# The pipeline has its 6 stations in conveyor order, set up as asked.
 	assert_not_null(pipeline)
-	assert_eq(pipeline.stage_ids.size(), 4)
+	assert_eq(pipeline.stage_ids.size(), 6)
 	assert_true(sim.get_object(pipeline.stage_ids[0]) is VertexInputStage)
 	assert_true(sim.get_object(pipeline.stage_ids[1]) is InputAssemblyStage)
-	assert_true(sim.get_object(pipeline.stage_ids[2]) is RasterStage)
-	assert_true(sim.get_object(pipeline.stage_ids[3]) is ColorOutputStage)
-	var raster: RasterStage = sim.get_object(pipeline.stage_ids[2])
+	assert_true(sim.get_object(pipeline.stage_ids[2]) is VertexShaderStage)
+	assert_true(sim.get_object(pipeline.stage_ids[3]) is RasterStage)
+	assert_true(sim.get_object(pipeline.stage_ids[4]) is FragmentShaderStage)
+	assert_true(sim.get_object(pipeline.stage_ids[5]) is ColorOutputStage)
+	var raster: RasterStage = sim.get_object(pipeline.stage_ids[3])
 	assert_eq(raster.cull_mode, RasterStage.CullMode.BACK)
-	var output: ColorOutputStage = sim.get_object(pipeline.stage_ids[3])
+	var output: ColorOutputStage = sim.get_object(pipeline.stage_ids[5])
 	assert_eq(output.target_texture_id, texture.id)
+	var vertex_station: VertexShaderStage = sim.get_object(pipeline.stage_ids[2])
+	var fragment_station: FragmentShaderStage = sim.get_object(pipeline.stage_ids[4])
+	assert_same(vertex_station.shader, vertex_shader)
+	assert_same(fragment_station.shader, fragment_shader)
+
+	# The shaders are ready-made programs: same input, same output.
+	assert_eq(vertex_shader.run(1, {}), {&"position": Vector2(6, 1), &"color": Color.GREEN})
+	assert_eq(fragment_shader.run(Vector2i(3, 3), {}), Color.RED)
 
 	# 3. Clean up in order: free the memory, then destroy the texture.
 	var texture_id := texture.id
@@ -85,4 +102,4 @@ func test_hardware_then_software() -> void:
 	assert_true(device.destroy_texture(texture))
 	assert_null(sim.get_object(texture_id), "the texture is gone")
 	assert_eq(sim.find_all(GpuTexture).size(), 0)
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 4, "device, gates and pipeline remain")
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 6, "device, gates and pipeline remain")

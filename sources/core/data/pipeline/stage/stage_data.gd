@@ -2,7 +2,9 @@
 ## Common base. The subclass says which station it is and holds its settings:
 ##   VertexInputStage    - unloading dock: reads the vertices
 ##   InputAssemblyStage  - pin-up table: groups vertices into triangles
+##   VertexShaderStage   - vertex workers: run the vertex shader on each vertex
 ##   RasterStage         - culling machine and grid stamper: triangle -> cells
+##   FragmentShaderStage - ant squads: run the fragment shader on each cell
 ##   ColorOutputStage    - board writer: writes cell colors to the texture
 ##
 ## Pure data: variables only, no functions.
