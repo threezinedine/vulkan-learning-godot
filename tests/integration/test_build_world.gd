@@ -85,15 +85,18 @@ func test_hardware_then_software() -> void:
 	assert_eq(step_count,
 		64       # clear: 1 per cell of the 8x8 board
 		+ 1      # vertex input: bind the vertices
-		+ 1      # input assembly: 3 vertices -> 1 triangle
+		+ 3      # input assembly: 1 per vertex (hand it to the shader)
 		+ 3      # vertex shader: 1 per vertex
+		+ 1      # primitive assembly: 3 shaded vertices -> 1 triangle
 		+ 1 + 1  # viewport, scissor: 1 per triangle
 		+ 1 + 1  # culling, rasterization: 1 per triangle
 		+ 13     # fragment shader: 1 per covered cell
 		+ 13)    # color output: 1 per covered cell
 	var steps := device.get_steps()
 	assert_eq(steps[0].description, "board writer: clear cell (0, 0)")
-	assert_eq(steps[66].description, "vertex shader: vertex 0")
+	assert_eq(steps[65].description, "input assembly: vertex 0")
+	assert_eq(steps[68].description, "vertex shader: vertex 0")
+	assert_eq(steps[71].description, "primitive assembly: triangle 0")
 	assert_eq(steps[-1].cell, Vector2i(3, 5), "the last cell colored is the bottom tip")
 
 	# Nothing has run yet: the board is still blank (transparent).
@@ -128,8 +131,8 @@ func test_hardware_then_software() -> void:
 
 	# The hardware is all still there, plus the logical device, the gates it
 	# opened (2 graphics + 1 transfer + 1 present), the texture, and the
-	# pipeline with its 8 stations, the framebuffer and the command pool.
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 8 + 1 + 1)
+	# pipeline with its 9 stations, the framebuffer and the command pool.
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 9 + 1 + 1)
 	assert_eq(sim.find_all(PhysicalDevice).size(), 1)
 	assert_eq(sim.find_all(QueueFamily).size(), 3)
 	assert_eq(sim.find_all(MemoryHeap).size(), 2)
@@ -155,26 +158,27 @@ func test_hardware_then_software() -> void:
 	assert_eq(texture.heap_id, shelves.id)
 	assert_eq(shelves.used, 64)
 
-	# The pipeline has its 8 stations in conveyor order, set up as asked.
+	# The pipeline has its 9 stations in conveyor order, set up as asked.
 	# Viewport and scissor were left out, so they cover the whole board.
 	assert_not_null(pipeline)
-	assert_eq(pipeline.stage_ids.size(), 8)
+	assert_eq(pipeline.stage_ids.size(), 9)
 	assert_true(sim.get_object(pipeline.stage_ids[0]) is VertexInputStage)
 	assert_true(sim.get_object(pipeline.stage_ids[1]) is InputAssemblyStage)
 	assert_true(sim.get_object(pipeline.stage_ids[2]) is VertexShaderStage)
-	assert_true(sim.get_object(pipeline.stage_ids[3]) is ViewportStage)
-	assert_true(sim.get_object(pipeline.stage_ids[4]) is ScissorStage)
-	assert_true(sim.get_object(pipeline.stage_ids[5]) is RasterStage)
-	assert_true(sim.get_object(pipeline.stage_ids[6]) is FragmentShaderStage)
-	assert_true(sim.get_object(pipeline.stage_ids[7]) is ColorOutputStage)
-	assert_eq(sim.get_object(pipeline.stage_ids[3]).rect, Rect2(0, 0, 8, 8))
-	assert_eq(sim.get_object(pipeline.stage_ids[4]).rect, Rect2i(0, 0, 8, 8))
-	var raster: RasterStage = sim.get_object(pipeline.stage_ids[5])
+	assert_true(sim.get_object(pipeline.stage_ids[3]) is PrimitiveAssemblyStage)
+	assert_true(sim.get_object(pipeline.stage_ids[4]) is ViewportStage)
+	assert_true(sim.get_object(pipeline.stage_ids[5]) is ScissorStage)
+	assert_true(sim.get_object(pipeline.stage_ids[6]) is RasterStage)
+	assert_true(sim.get_object(pipeline.stage_ids[7]) is FragmentShaderStage)
+	assert_true(sim.get_object(pipeline.stage_ids[8]) is ColorOutputStage)
+	assert_eq(sim.get_object(pipeline.stage_ids[4]).rect, Rect2(0, 0, 8, 8))
+	assert_eq(sim.get_object(pipeline.stage_ids[5]).rect, Rect2i(0, 0, 8, 8))
+	var raster: RasterStage = sim.get_object(pipeline.stage_ids[6])
 	assert_eq(raster.cull_mode, RasterStage.CullMode.BACK)
-	var output: ColorOutputStage = sim.get_object(pipeline.stage_ids[7])
+	var output: ColorOutputStage = sim.get_object(pipeline.stage_ids[8])
 	assert_eq(output.target_texture_id, texture.id)
 	var vertex_station: VertexShaderStage = sim.get_object(pipeline.stage_ids[2])
-	var fragment_station: FragmentShaderStage = sim.get_object(pipeline.stage_ids[6])
+	var fragment_station: FragmentShaderStage = sim.get_object(pipeline.stage_ids[7])
 	assert_same(vertex_station.shader, vertex_shader)
 	assert_same(fragment_station.shader, fragment_shader)
 
@@ -191,4 +195,4 @@ func test_hardware_then_software() -> void:
 	assert_true(device.destroy_texture(texture))
 	assert_null(sim.get_object(texture_id), "the texture is gone")
 	assert_eq(sim.find_all(GpuTexture).size(), 0)
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 8 + 1 + 1, "device, gates, pipeline, framebuffer and pool remain")
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 9 + 1 + 1, "device, gates, pipeline, framebuffer and pool remain")

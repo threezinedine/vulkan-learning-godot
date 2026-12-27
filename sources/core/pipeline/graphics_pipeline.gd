@@ -10,8 +10,9 @@
 ##   ClearCommand                 1 per cell of the framebuffer (board writer)
 ##   DrawCommand, station by station:
 ##     vertex input               1 step (binds the vertices)
-##     input assembly             1 per triangle (groups vertices)
+##     input assembly             1 per vertex (hands it to the shader)
 ##     vertex shader              1 per vertex
+##     primitive assembly         1 per triangle (pins shaded vertices together)
 ##     viewport                   1 per triangle
 ##     scissor                    1 per triangle
 ##     rasterization              1 per triangle to cull, then 1 per triangle
@@ -64,6 +65,7 @@ func _plan_draw(steps: Array[PipelineStep], draw: DrawCommand, command_index: in
 	var input_stage: VertexInputStage = _stage(VertexInputStage)
 	var assembly: InputAssemblyStage = _stage(InputAssemblyStage)
 	var vertex_stage: VertexShaderStage = _stage(VertexShaderStage)
+	var primitives: PrimitiveAssemblyStage = _stage(PrimitiveAssemblyStage)
 	var viewport: ViewportStage = _stage(ViewportStage)
 	var scissor: ScissorStage = _stage(ScissorStage)
 	var raster: RasterStage = _stage(RasterStage)
@@ -73,10 +75,11 @@ func _plan_draw(steps: Array[PipelineStep], draw: DrawCommand, command_index: in
 	# Vertex input: bind the vertices once for the whole draw.
 	_add(steps, input_stage, command_index, -1, "vertex input: bind %d vertices" % draw.vertex_count)
 
-	# Input assembly: group the vertices into triangles.
-	var triangles := _assemble(assembly.topology, draw.first_vertex, draw.vertex_count)
-	for t in triangles.size():
-		_add(steps, assembly, command_index, t, "input assembly: triangle %d" % t)
+	# Input assembly: fetch each vertex in order and hand its index to the
+	# vertex shader. (With no vertex buffer, the index is all there is.)
+	for i in draw.vertex_count:
+		var vertex_index := draw.first_vertex + i
+		_add(steps, assembly, command_index, vertex_index, "input assembly: vertex %d" % vertex_index)
 
 	# Vertex shader: place each vertex on the board.
 	var positions := {}
@@ -85,6 +88,12 @@ func _plan_draw(steps: Array[PipelineStep], draw: DrawCommand, command_index: in
 		var out: Dictionary = vertex_stage.shader.run(vertex_index, {})
 		positions[vertex_index] = out.get(&"position", Vector2.ZERO)
 		_add(steps, vertex_stage, command_index, vertex_index, "vertex shader: vertex %d" % vertex_index)
+
+	# Primitive assembly: pin the shaded vertices together into triangles,
+	# following the topology chosen at input assembly.
+	var triangles := _assemble(assembly.topology, draw.first_vertex, draw.vertex_count)
+	for t in triangles.size():
+		_add(steps, primitives, command_index, t, "primitive assembly: triangle %d" % t)
 
 	# Viewport: map each triangle onto the viewport rectangle.
 	var board := Vector2(output.target_size)

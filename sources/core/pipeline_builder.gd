@@ -92,7 +92,7 @@ func color_output(target: GpuTexture) -> PipelineBuilder:
 
 ## Conveyor order. Every station listed here must be set up before build().
 static func stage_order() -> Array[GDScript]:
-	return [VertexInputStage, InputAssemblyStage, VertexShaderStage, ViewportStage, ScissorStage, RasterStage, FragmentShaderStage, ColorOutputStage]
+	return [VertexInputStage, InputAssemblyStage, VertexShaderStage, PrimitiveAssemblyStage, ViewportStage, ScissorStage, RasterStage, FragmentShaderStage, ColorOutputStage]
 
 
 ## Creates the pipeline through device. Returns null if a station is missing.
@@ -107,8 +107,10 @@ func build(device: SoftwareBuilder) -> GraphicsPipeline:
 	return device.create_graphics_pipeline(ordered)
 
 
-## Viewport and scissor left out cover the whole target texture.
+## The pin-up table has no settings, so it is always there. Viewport and
+## scissor left out cover the whole target texture.
 func _fill_in_whole_board_defaults() -> void:
+	_stages[PrimitiveAssemblyStage] = PrimitiveAssemblyStage.new()
 	if not _stages.has(ColorOutputStage):
 		return
 	var size: Vector2i = _stages[ColorOutputStage].target_size

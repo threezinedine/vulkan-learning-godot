@@ -1,4 +1,7 @@
-## InputAssemblyStage: the pin-up table. Groups vertices into triangles.
+## InputAssemblyStage: the picker. Fetches the vertices of the draw one by one,
+## in order, and hands them to the vertex shader. It also sets the rule for
+## grouping them into triangles (the topology); the grouping itself happens
+## later, at the PrimitiveAssemblyStage, after the vertex shader.
 ##
 ## Pure data: variables only, no functions.
 class_name InputAssemblyStage

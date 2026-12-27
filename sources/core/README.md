@@ -15,7 +15,7 @@ Pure GDScript, no Nodes, no scenes. Deterministic and step-based.
 
 | Folder | Contains | Rule |
 |---|---|---|
-| `data/` | State objects: `device/` (HostDevice, PhysicalDevice, LogicalDevice, `memory/`, `queue_family/`), `resource/` (GpuTexture, with its `pixels`), `pipeline/stage/` (the 8 stations), `pipeline/pipeline_step.gd` | Variables only. No functions besides `_init`. Extends `RefCounted`. Objects refer to each other by `id`. |
+| `data/` | State objects: `device/` (HostDevice, PhysicalDevice, LogicalDevice, `memory/`, `queue_family/`), `resource/` (GpuTexture, with its `pixels`), `pipeline/stage/` (the 9 stations), `pipeline/pipeline_step.gd` | Variables only. No functions besides `_init`. Extends `RefCounted`. Objects refer to each other by `id`. |
 | `pipeline/` | GraphicsPipeline: `plan_clear` / `plan_draw` give the steps of one command (one station doing one cell, vertex or triangle) | Objects with behavior, so they live outside `data/`. |
 | `rendering/` | Framebuffer: made by the device at a fixed size, `link(texture)` attaches the board | Objects with behavior, so they live outside `data/`. |
 | `queue/` | Queue → GraphicsQueue, TransferQueue, PresentQueue, with `submit(command_buffer)` | Objects with behavior, so they live outside `data/`. |

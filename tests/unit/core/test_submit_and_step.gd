@@ -24,7 +24,7 @@ func before_each() -> void:
 	_graphics_pool = _device.create_command_pool(_device.get_queue(GraphicsQueue))
 
 
-## A buffer that clears the board (64 steps), then draws the triangle (35
+## A buffer that clears the board (64 steps), then draws the triangle (38
 ## steps) if draw is true.
 func _clearing_buffer(draw: bool = false) -> CommandBuffer:
 	var buffer := _graphics_pool.allocate_command_buffer()
@@ -90,7 +90,7 @@ func test_separate_buffers_run_one_after_another() -> void:
 	var second := _clearing_buffer(true)
 	queue.submit(first)
 	queue.submit(second)
-	assert_eq(_device.get_step_counts(), 64 + 64 + 35)
+	assert_eq(_device.get_step_counts(), 64 + 64 + 38)
 
 	# A run of steps can cross from one buffer into the next.
 	var done := _device.step(70)
@@ -98,7 +98,7 @@ func test_separate_buffers_run_one_after_another() -> void:
 	assert_eq(queue.submitted, [second] as Array[CommandBuffer])
 	assert_eq(done[63].cell, Vector2i(7, 7), "the first buffer's last cell")
 	assert_eq(done[64].cell, Vector2i(0, 0), "the second buffer starts over")
-	assert_eq(_device.get_step_counts(), 64 + 35 - 6)
+	assert_eq(_device.get_step_counts(), 64 + 38 - 6)
 
 
 func test_asking_for_more_steps_than_are_left_just_finishes() -> void:

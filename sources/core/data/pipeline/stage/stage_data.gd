@@ -1,8 +1,9 @@
 ## StageData: one station on the conveyor ("One station" in the factory story).
 ## Common base. The subclass says which station it is and holds its settings:
 ##   VertexInputStage    - unloading dock: reads the vertices
-##   InputAssemblyStage  - pin-up table: groups vertices into triangles
+##   InputAssemblyStage  - picker: fetches each vertex, sets the topology
 ##   VertexShaderStage   - vertex workers: run the vertex shader on each vertex
+##   PrimitiveAssemblyStage - pin-up table: groups shaded vertices into triangles
 ##   ViewportStage       - enlarger: maps the picture onto the viewport rectangle
 ##   ScissorStage        - stencil cutter: only cells inside it can be colored
 ##   RasterStage         - culling machine and grid stamper: triangle -> cells
