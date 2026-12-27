@@ -7,6 +7,8 @@
 ##         .vertex_input()
 ##         .input_assembly(InputAssemblyStage.Topology.TRIANGLE_LIST)
 ##         .vertex_shader(StaticDataVertexShader.new())
+##         .viewport(Rect2(0, 0, 8, 8))      # optional: whole board if left out
+##         .scissor(Rect2i(0, 0, 8, 8))      # optional: whole board if left out
 ##         .rasterization(RasterStage.CullMode.BACK)
 ##         .fragment_shader(ColorFragmentShader.new(Color.RED))
 ##         .color_output(board)
@@ -42,6 +44,24 @@ func vertex_shader(shader: VertexShader) -> PipelineBuilder:
 	return self
 
 
+## Enlarger: the rectangle of the board the picture is mapped onto, in cells.
+## Optional: left out, it covers the whole target texture.
+func viewport(rect: Rect2) -> PipelineBuilder:
+	var stage := ViewportStage.new()
+	stage.rect = rect
+	_stages[ViewportStage] = stage
+	return self
+
+
+## Stencil cutter: only cells inside rect can be colored.
+## Optional: left out, it covers the whole target texture.
+func scissor(rect: Rect2i) -> PipelineBuilder:
+	var stage := ScissorStage.new()
+	stage.rect = rect
+	_stages[ScissorStage] = stage
+	return self
+
+
 ## Culling machine and grid stamper: which triangles to throw away.
 func rasterization(
 		cull_mode: RasterStage.CullMode = RasterStage.CullMode.NONE,
@@ -65,17 +85,19 @@ func fragment_shader(shader: FragmentShader) -> PipelineBuilder:
 func color_output(target: GpuTexture) -> PipelineBuilder:
 	var stage := ColorOutputStage.new()
 	stage.target_texture_id = target.id
+	stage.target_size = Vector2i(target.width, target.height)
 	_stages[ColorOutputStage] = stage
 	return self
 
 
 ## Conveyor order. Every station listed here must be set up before build().
 static func stage_order() -> Array[GDScript]:
-	return [VertexInputStage, InputAssemblyStage, VertexShaderStage, RasterStage, FragmentShaderStage, ColorOutputStage]
+	return [VertexInputStage, InputAssemblyStage, VertexShaderStage, ViewportStage, ScissorStage, RasterStage, FragmentShaderStage, ColorOutputStage]
 
 
 ## Creates the pipeline through device. Returns null if a station is missing.
 func build(device: SoftwareBuilder) -> GraphicsPipeline:
+	_fill_in_whole_board_defaults()
 	var ordered: Array[StageData] = []
 	for stage_type in stage_order():
 		if not _stages.has(stage_type):
@@ -83,3 +105,14 @@ func build(device: SoftwareBuilder) -> GraphicsPipeline:
 			return null
 		ordered.append(_stages[stage_type])
 	return device.create_graphics_pipeline(ordered)
+
+
+## Viewport and scissor left out cover the whole target texture.
+func _fill_in_whole_board_defaults() -> void:
+	if not _stages.has(ColorOutputStage):
+		return
+	var size: Vector2i = _stages[ColorOutputStage].target_size
+	if not _stages.has(ViewportStage):
+		viewport(Rect2(Vector2.ZERO, Vector2(size)))
+	if not _stages.has(ScissorStage):
+		scissor(Rect2i(Vector2i.ZERO, size))

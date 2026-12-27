@@ -1,0 +1,107 @@
+extends GutTest
+## Submitting command buffers to queues and running them step by step
+## through the logical device.
+
+var _device: SoftwareBuilder
+var _pipeline: GraphicsPipeline
+var _graphics_pool: CommandPool
+
+
+func before_each() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	_device = SoftwareBuilder.new(hardware, hardware.find_all(PhysicalDevice)[0])
+	_pipeline = (PipelineBuilder.new()
+		.vertex_input().input_assembly()
+		.vertex_shader(StaticDataVertexShader.new())
+		.rasterization()
+		.fragment_shader(ColorFragmentShader.new())
+		.color_output(_device.create_texture(8, 8))
+		.build(_device))
+	_graphics_pool = _device.create_command_pool(_device.get_queue(GraphicsQueue))
+
+
+## A buffer that clears the board (64 steps).
+func _clearing_buffer() -> CommandBuffer:
+	var buffer := _graphics_pool.allocate_command_buffer()
+	buffer.bind_pipeline(_pipeline)
+	buffer.clear()
+	return buffer
+
+
+func test_nothing_submitted_means_nothing_to_run() -> void:
+	_clearing_buffer()
+	assert_eq(_device.get_step_counts(), 0)
+	assert_eq(_device.step().size(), 0)
+
+
+func test_submit_hands_the_buffer_to_the_gate() -> void:
+	var queue := _device.get_queue(GraphicsQueue)
+	var buffer := _clearing_buffer()
+	assert_true(queue.submit(buffer))
+	assert_eq(queue.submitted, [buffer] as Array[CommandBuffer])
+	assert_eq(_device.get_step_counts(), 64)
+
+
+func test_submit_to_the_wrong_kind_of_gate_is_refused() -> void:
+	var transfer := _device.get_queue(TransferQueue)
+	assert_false(transfer.submit(_clearing_buffer()))
+	assert_push_error("made for another kind of gate")
+	assert_true(transfer.submitted.is_empty())
+
+
+func test_step_runs_one_step_by_default() -> void:
+	_device.get_queue(GraphicsQueue).submit(_clearing_buffer())
+	var done := _device.step()
+	assert_eq(done.size(), 1)
+	assert_eq(done[0].cell, Vector2i(0, 0))
+	assert_eq(_device.get_step_counts(), 63)
+	assert_eq(_device.get_steps()[0].cell, Vector2i(1, 0), "the next step is the next cell")
+
+
+func test_step_with_a_count_runs_that_many_in_a_row() -> void:
+	_device.get_queue(GraphicsQueue).submit(_clearing_buffer())
+	_device.step()
+	var done := _device.step(63)
+	assert_eq(done.size(), 63)
+	assert_eq(done[0].cell, Vector2i(1, 0))
+	assert_eq(done[-1].cell, Vector2i(7, 7))
+	assert_eq(_device.get_step_counts(), 0)
+
+
+func test_finished_buffer_leaves_the_gate() -> void:
+	var queue := _device.get_queue(GraphicsQueue)
+	queue.submit(_clearing_buffer())
+	_device.step(64)
+	assert_true(queue.submitted.is_empty())
+
+
+func test_separate_buffers_run_one_after_another() -> void:
+	var queue := _device.get_queue(GraphicsQueue)
+	var first := _clearing_buffer()
+	var second := _clearing_buffer()
+	second.draw_vertices(3)
+	queue.submit(first)
+	queue.submit(second)
+	assert_eq(_device.get_step_counts(), 64 + 64 + 35)
+
+	# A run of steps can cross from one buffer into the next.
+	var done := _device.step(70)
+	assert_eq(done.size(), 70)
+	assert_eq(queue.submitted, [second] as Array[CommandBuffer])
+	assert_eq(done[63].cell, Vector2i(7, 7), "the first buffer's last cell")
+	assert_eq(done[64].cell, Vector2i(0, 0), "the second buffer starts over")
+	assert_eq(_device.get_step_counts(), 64 + 35 - 6)
+
+
+func test_asking_for_more_steps_than_are_left_just_finishes() -> void:
+	_device.get_queue(GraphicsQueue).submit(_clearing_buffer())
+	assert_eq(_device.step(1000).size(), 64)
+	assert_eq(_device.step(5).size(), 0)
+
+
+func test_submitting_while_running_adds_to_the_end() -> void:
+	var queue := _device.get_queue(GraphicsQueue)
+	queue.submit(_clearing_buffer())
+	_device.step(10)
+	queue.submit(_clearing_buffer())
+	assert_eq(_device.get_step_counts(), 54 + 64)

@@ -3,6 +3,8 @@
 ##   VertexInputStage    - unloading dock: reads the vertices
 ##   InputAssemblyStage  - pin-up table: groups vertices into triangles
 ##   VertexShaderStage   - vertex workers: run the vertex shader on each vertex
+##   ViewportStage       - enlarger: maps the picture onto the viewport rectangle
+##   ScissorStage        - stencil cutter: only cells inside it can be colored
 ##   RasterStage         - culling machine and grid stamper: triangle -> cells
 ##   FragmentShaderStage - ant squads: run the fragment shader on each cell
 ##   ColorOutputStage    - board writer: writes cell colors to the texture

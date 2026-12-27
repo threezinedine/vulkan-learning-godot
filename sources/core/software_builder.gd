@@ -20,6 +20,13 @@ var logical_device: LogicalDevice
 ## The simulator being filled in, with its hardware already in place.
 var _sim: Simulator
 
+## Steps of the command buffer being run right now (the oldest one submitted),
+## worked out when the device first reaches it.
+var _current_steps: Array[PipelineStep] = []
+
+## How many of _current_steps have run already.
+var _current_done: int = 0
+
 
 ## Creates the logical device on physical_device, which must belong to hardware,
 ## and opens every gate of the requested kinds (e.g. [GraphicsQueue]).
@@ -111,6 +118,7 @@ func create_graphics_pipeline(stages: Array[StageData]) -> GraphicsPipeline:
 	for stage in stages:
 		stage.pipeline_id = pipeline.id
 		pipeline.stage_ids.append(_sim.add(stage))
+		pipeline.stages.append(stage)
 	return pipeline
 
 
@@ -121,6 +129,67 @@ func create_command_pool(queue: Queue) -> CommandPool:
 	pool.queue_family_id = queue.family_id
 	_sim.add(pool)
 	return pool
+
+
+## Every step command_buffer takes, in order. Clears and draws run on the
+## pipeline bound before them.
+func plan_steps(command_buffer: CommandBuffer) -> Array[PipelineStep]:
+	var steps: Array[PipelineStep] = []
+	var pipeline: GraphicsPipeline = null
+	for command_index in command_buffer.commands.size():
+		var command := command_buffer.commands[command_index]
+		if command is BindPipelineCommand:
+			pipeline = _sim.get_object(command.pipeline_id)
+		elif pipeline == null:
+			push_error("SoftwareBuilder: bind a pipeline before clearing or drawing")
+			return []
+		elif command is ClearCommand:
+			steps.append_array(pipeline.plan_clear(command_index))
+		elif command is DrawCommand:
+			steps.append_array(pipeline.plan_draw(command, command_index))
+		else:
+			push_error("SoftwareBuilder: no steps for %s" % command.get_script().get_global_name())
+	return steps
+
+
+## The steps still to run for everything submitted to this device's queues:
+## queue by queue, oldest command buffer first.
+func get_steps() -> Array[PipelineStep]:
+	var steps: Array[PipelineStep] = []
+	var first := true
+	for queue in _queues():
+		for command_buffer in queue.submitted:
+			if first:
+				steps.append_array(_current_plan(command_buffer).slice(_current_done))
+				first = false
+			else:
+				steps.append_array(plan_steps(command_buffer))
+	return steps
+
+
+## How many steps are still to run for everything submitted.
+func get_step_counts() -> int:
+	return get_steps().size()
+
+
+## Runs the next count steps (just 1 by default) and returns them. Stops early
+## when everything submitted is finished; a finished command buffer leaves its
+## queue.
+func step(count: int = 1) -> Array[PipelineStep]:
+	var done: Array[PipelineStep] = []
+	while done.size() < count:
+		var queue := _first_busy_queue()
+		if queue == null:
+			break
+		var steps := _current_plan(queue.submitted[0])
+		if _current_done < steps.size():
+			done.append(steps[_current_done])
+			_current_done += 1
+		if _current_done >= steps.size():
+			queue.submitted.pop_front()
+			_current_steps = []
+			_current_done = 0
+	return done
 
 
 ## Hands out the finished simulator.
@@ -156,3 +225,25 @@ func _queue_type_for(family: QueueFamily) -> GDScript:
 	if family is PresentQueueFamily:
 		return PresentQueue
 	return Queue
+
+
+## This device's queues, in the order they were opened.
+func _queues() -> Array[Queue]:
+	var queues: Array[Queue] = []
+	for queue_id in logical_device.queue_ids:
+		queues.append(_sim.get_object(queue_id))
+	return queues
+
+
+func _first_busy_queue() -> Queue:
+	for queue in _queues():
+		if not queue.submitted.is_empty():
+			return queue
+	return null
+
+
+## Steps of the command buffer being run now, worked out the first time.
+func _current_plan(command_buffer: CommandBuffer) -> Array[PipelineStep]:
+	if _current_steps.is_empty() and _current_done == 0:
+		_current_steps = plan_steps(command_buffer)
+	return _current_steps

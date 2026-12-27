@@ -7,3 +7,6 @@ extends StageData
 
 ## Id of the GpuTexture the colors are written to.
 var target_texture_id: int = -1
+
+## Size of the target texture in cells (width, height).
+var target_size: Vector2i = Vector2i.ZERO

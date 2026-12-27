@@ -12,7 +12,7 @@ var colors: PackedColorArray
 
 
 func _init(
-		vertex_positions: PackedVector2Array = PackedVector2Array([Vector2(1, 1), Vector2(6, 1), Vector2(3.5, 6)]),
+		vertex_positions: PackedVector2Array = PackedVector2Array([Vector2(1, 1), Vector2(3.5, 6), Vector2(6, 1)]),
 		vertex_colors: PackedColorArray = PackedColorArray()) -> void:
 	display_name = "Built-in triangle"
 	positions = vertex_positions

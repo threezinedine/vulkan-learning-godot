@@ -36,9 +36,11 @@ func test_stations_end_up_in_conveyor_order_whatever_the_call_order() -> void:
 	assert_true(stages[0] is VertexInputStage)
 	assert_true(stages[1] is InputAssemblyStage)
 	assert_true(stages[2] is VertexShaderStage)
-	assert_true(stages[3] is RasterStage)
-	assert_true(stages[4] is FragmentShaderStage)
-	assert_true(stages[5] is ColorOutputStage)
+	assert_true(stages[3] is ViewportStage)
+	assert_true(stages[4] is ScissorStage)
+	assert_true(stages[5] is RasterStage)
+	assert_true(stages[6] is FragmentShaderStage)
+	assert_true(stages[7] is ColorOutputStage)
 
 
 func test_settings_are_stored_on_the_stations() -> void:
@@ -50,6 +52,8 @@ func test_settings_are_stored_on_the_stations() -> void:
 		.vertex_input([&"position"])
 		.input_assembly(InputAssemblyStage.Topology.TRIANGLE_STRIP)
 		.vertex_shader(vertex_shader)
+		.viewport(Rect2(2, 2, 4, 4))
+		.scissor(Rect2i(0, 0, 4, 8))
 		.rasterization(RasterStage.CullMode.FRONT, RasterStage.FrontFace.CLOCKWISE)
 		.fragment_shader(fragment_shader)
 		.color_output(board)
@@ -58,10 +62,13 @@ func test_settings_are_stored_on_the_stations() -> void:
 	assert_eq(stages[0].attributes, [&"position"] as Array[StringName])
 	assert_eq(stages[1].topology, InputAssemblyStage.Topology.TRIANGLE_STRIP)
 	assert_same(stages[2].shader, vertex_shader)
-	assert_eq(stages[3].cull_mode, RasterStage.CullMode.FRONT)
-	assert_eq(stages[3].front_face, RasterStage.FrontFace.CLOCKWISE)
-	assert_same(stages[4].shader, fragment_shader)
-	assert_eq(stages[5].target_texture_id, board.id)
+	assert_eq(stages[3].rect, Rect2(2, 2, 4, 4))
+	assert_eq(stages[4].rect, Rect2i(0, 0, 4, 8))
+	assert_eq(stages[5].cull_mode, RasterStage.CullMode.FRONT)
+	assert_eq(stages[5].front_face, RasterStage.FrontFace.CLOCKWISE)
+	assert_same(stages[6].shader, fragment_shader)
+	assert_eq(stages[7].target_texture_id, board.id)
+	assert_eq(stages[7].target_size, Vector2i(8, 8))
 
 
 func test_pipeline_and_stations_belong_together() -> void:

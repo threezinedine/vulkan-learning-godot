@@ -15,7 +15,14 @@ func _init(command_pool: CommandPool) -> void:
 	pool = command_pool
 
 
-## Records: wipe the board to one color.
+## Records: run the next commands on this pipeline.
+func bind_pipeline(pipeline: GraphicsPipeline) -> void:
+	var command := BindPipelineCommand.new()
+	command.pipeline_id = pipeline.id
+	commands.append(command)
+
+
+## Records: wipe the bound pipeline's board to one color.
 func clear(color: Color = Color.BLACK) -> void:
 	var command := ClearCommand.new()
 	command.color = color

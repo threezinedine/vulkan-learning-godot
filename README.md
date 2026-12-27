@@ -84,7 +84,9 @@ flowchart TB
         direction LR
         vi["Unloading dock<br/><sub>vertex input</sub>"] --> ia["Pin-up table<br/><sub>input assembly</sub>"]
         ia --> vs["🐜 Vertex workers<br/><sub>vertex shader</sub>"]
-        vs --> ra["Grid stamper<br/><sub>rasterization</sub>"]
+        vs --> vp["Enlarger<br/><sub>viewport</sub>"]
+        vp --> sc["Stencil cutter<br/><sub>scissor</sub>"]
+        sc --> ra["Grid stamper<br/><sub>rasterization</sub>"]
         ra --> fs["🐜 Ant squads<br/><sub>fragment shader</sub>"]
         fs --> co["Board writer<br/><sub>color output</sub>"]
     end
@@ -118,9 +120,11 @@ then the scenes on top.
 - [x] The computer and its GPU: queue families and memory heaps
 - [x] Foreman Buffalo takes charge (logical device) and opens the gates (queues)
 - [x] A board to draw on (texture): taking shelf space and giving it back
-- [x] Beaver fits the conveyor: six stations, with vertex and fragment shaders
-- [ ] Items riding the conveyor, step by step
-- [ ] Squirrels, ledgers and Frog's stamp (command buffers and submit)
+- [x] Beaver fits the conveyor: eight stations, with shaders, viewport and scissor
+- [x] Squirrels and their ledgers (command pools and buffers)
+- [x] Frog's stamp (submit) and counting every step: each vertex, each triangle, each cell
+- [x] Running the work one step at a time, or many in a row
+- [ ] The steps really painting the board
 - [ ] The town on screen, with every character at work
 
 ---

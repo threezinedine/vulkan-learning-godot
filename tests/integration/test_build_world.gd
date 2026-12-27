@@ -29,7 +29,7 @@ func test_hardware_then_software() -> void:
 	var allocated := device.allocate_memory(texture, shelves)
 
 	var vertex_shader := StaticDataVertexShader.new(
-		PackedVector2Array([Vector2(1, 1), Vector2(6, 1), Vector2(3.5, 6)]),
+		PackedVector2Array([Vector2(1, 1), Vector2(3.5, 6), Vector2(6, 1)]),
 		PackedColorArray([Color.RED, Color.GREEN, Color.BLUE]))
 	var fragment_shader := ColorFragmentShader.new(Color.RED)
 
@@ -47,25 +47,68 @@ func test_hardware_then_software() -> void:
 
 	var vertices_count := 3
 	var vertex_offset := 0
+	command_buffer.bind_pipeline(pipeline)
 	command_buffer.clear()
 	command_buffer.draw_vertices(vertices_count, vertex_offset)
 
-	# Recording only writes lines in the ledger: a clear, then a draw.
-	assert_eq(command_buffer.commands.size(), 2)
-	assert_true(command_buffer.commands[0] is ClearCommand)
-	assert_true(command_buffer.commands[1] is DrawCommand)
-	assert_eq(command_buffer.commands[1].vertex_count, 3)
+	# Recording only writes lines in the ledger: bind, clear, then draw.
+	assert_eq(command_buffer.commands.size(), 3)
+	assert_true(command_buffer.commands[0] is BindPipelineCommand)
+	assert_true(command_buffer.commands[1] is ClearCommand)
+	assert_true(command_buffer.commands[2] is DrawCommand)
+	assert_eq(command_buffer.commands[2].vertex_count, 3)
 	assert_eq(command_pool.queue_family_id, graphic_queue.family_id)
 
-	pipeline.step(command_buffer)
-	## assert smt here - run the first
-	pipeline.step(command_buffer)
-	## assert stm here
+	# Nothing is submitted yet, so the device has nothing to run.
+	assert_eq(device.get_step_counts(), 0)
+
+	graphic_queue.submit(command_buffer)
+
+	# check how many steps are needed ?
+	var step_count := device.get_step_counts()
+	# The triangle turns counter-clockwise on the board, so BACK culling keeps
+	# it, and it covers 13 cells:
+	#   ........
+	#   .#####..
+	#   ..###...
+	#   ..###...
+	#   ...#....
+	#   ...#....
+	assert_eq(step_count,
+		64       # clear: 1 per cell of the 8x8 board
+		+ 1      # vertex input: bind the vertices
+		+ 1      # input assembly: 3 vertices -> 1 triangle
+		+ 3      # vertex shader: 1 per vertex
+		+ 1 + 1  # viewport, scissor: 1 per triangle
+		+ 1 + 1  # culling, rasterization: 1 per triangle
+		+ 13     # fragment shader: 1 per covered cell
+		+ 13)    # color output: 1 per covered cell
+	var steps := device.get_steps()
+	assert_eq(steps[0].description, "board writer: clear cell (0, 0)")
+	assert_eq(steps[66].description, "vertex shader: vertex 0")
+	assert_eq(steps[-1].cell, Vector2i(3, 5), "the last cell written is the bottom tip")
+
+	# Run 1 step, then 63 in a row: the whole board is cleared.
+	var first := device.step()
+	assert_eq(first.size(), 1)
+	assert_eq(first[0].description, "board writer: clear cell (0, 0)")
+	var rest_of_clear := device.step(63)
+	assert_eq(rest_of_clear.size(), 63)
+	assert_eq(rest_of_clear[-1].description, "board writer: clear cell (7, 7)")
+	assert_eq(device.get_step_counts(), step_count - 64)
+
+	# Run the rest: asking for more than is left just finishes, and the
+	# finished command buffer leaves the gate.
+	var rest := device.step(1000)
+	assert_eq(rest.size(), step_count - 64)
+	assert_eq(device.get_step_counts(), 0)
+	assert_true(graphic_queue.submitted.is_empty())
+	assert_eq(device.step().size(), 0, "nothing left to run")
 
 	# The hardware is all still there, plus the logical device, the gates it
 	# opened (2 graphics + 1 transfer + 1 present), the texture, and the
-	# pipeline with its 6 stations, and the command pool.
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 6 + 1)
+	# pipeline with its 8 stations, and the command pool.
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 8 + 1)
 	assert_eq(sim.find_all(PhysicalDevice).size(), 1)
 	assert_eq(sim.find_all(QueueFamily).size(), 3)
 	assert_eq(sim.find_all(MemoryHeap).size(), 2)
@@ -91,26 +134,31 @@ func test_hardware_then_software() -> void:
 	assert_eq(texture.heap_id, shelves.id)
 	assert_eq(shelves.used, 64)
 
-	# The pipeline has its 6 stations in conveyor order, set up as asked.
+	# The pipeline has its 8 stations in conveyor order, set up as asked.
+	# Viewport and scissor were left out, so they cover the whole board.
 	assert_not_null(pipeline)
-	assert_eq(pipeline.stage_ids.size(), 6)
+	assert_eq(pipeline.stage_ids.size(), 8)
 	assert_true(sim.get_object(pipeline.stage_ids[0]) is VertexInputStage)
 	assert_true(sim.get_object(pipeline.stage_ids[1]) is InputAssemblyStage)
 	assert_true(sim.get_object(pipeline.stage_ids[2]) is VertexShaderStage)
-	assert_true(sim.get_object(pipeline.stage_ids[3]) is RasterStage)
-	assert_true(sim.get_object(pipeline.stage_ids[4]) is FragmentShaderStage)
-	assert_true(sim.get_object(pipeline.stage_ids[5]) is ColorOutputStage)
-	var raster: RasterStage = sim.get_object(pipeline.stage_ids[3])
+	assert_true(sim.get_object(pipeline.stage_ids[3]) is ViewportStage)
+	assert_true(sim.get_object(pipeline.stage_ids[4]) is ScissorStage)
+	assert_true(sim.get_object(pipeline.stage_ids[5]) is RasterStage)
+	assert_true(sim.get_object(pipeline.stage_ids[6]) is FragmentShaderStage)
+	assert_true(sim.get_object(pipeline.stage_ids[7]) is ColorOutputStage)
+	assert_eq(sim.get_object(pipeline.stage_ids[3]).rect, Rect2(0, 0, 8, 8))
+	assert_eq(sim.get_object(pipeline.stage_ids[4]).rect, Rect2i(0, 0, 8, 8))
+	var raster: RasterStage = sim.get_object(pipeline.stage_ids[5])
 	assert_eq(raster.cull_mode, RasterStage.CullMode.BACK)
-	var output: ColorOutputStage = sim.get_object(pipeline.stage_ids[5])
+	var output: ColorOutputStage = sim.get_object(pipeline.stage_ids[7])
 	assert_eq(output.target_texture_id, texture.id)
 	var vertex_station: VertexShaderStage = sim.get_object(pipeline.stage_ids[2])
-	var fragment_station: FragmentShaderStage = sim.get_object(pipeline.stage_ids[4])
+	var fragment_station: FragmentShaderStage = sim.get_object(pipeline.stage_ids[6])
 	assert_same(vertex_station.shader, vertex_shader)
 	assert_same(fragment_station.shader, fragment_shader)
 
 	# The shaders are ready-made programs: same input, same output.
-	assert_eq(vertex_shader.run(1, {}), {&"position": Vector2(6, 1), &"color": Color.GREEN})
+	assert_eq(vertex_shader.run(1, {}), {&"position": Vector2(3.5, 6), &"color": Color.GREEN})
 	assert_eq(fragment_shader.run(Vector2i(3, 3), {}), Color.RED)
 
 	# 3. Clean up in order: free the memory, then destroy the texture.
@@ -122,4 +170,4 @@ func test_hardware_then_software() -> void:
 	assert_true(device.destroy_texture(texture))
 	assert_null(sim.get_object(texture_id), "the texture is gone")
 	assert_eq(sim.find_all(GpuTexture).size(), 0)
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 6 + 1, "device, gates, pipeline and pool remain")
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 8 + 1, "device, gates, pipeline and pool remain")
