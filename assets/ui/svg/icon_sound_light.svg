@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <polygon points="6,18 14,18 24,9 24,39 14,30 6,30" fill="#FFFBF2" stroke="#FFFBF2" stroke-width="3" stroke-linejoin="round"/>
+  <polyline points="31.1423,17.8716 32.3468,19.1299 33.2505,20.6191 33.8104,22.2685 34,24 33.8104,25.7315 33.2505,27.3809 32.3468,28.8701 31.1423,30.1284" fill="none" stroke="#FFFBF2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="35.6418,12.5093 37.4907,14.3582 38.9904,16.5 40.0954,18.8697 40.7721,21.3953 41,24 40.7721,26.6047 40.0954,29.1303 38.9904,31.5 37.4907,33.6418 35.6418,35.4907" fill="none" stroke="#FFFBF2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

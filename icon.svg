@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Project icon: Thầy Cú (chr_owl) in the game's palette. Ink #2B2D42, factory #2F7F86, brass #C9A043, office #7A4E82 -->
+  <defs>
+    <clipPath id="tile"><rect x="9" y="9" width="104" height="104" rx="19"/></clipPath>
+  </defs>
+  <!-- offset shadow + tile -->
+  <rect x="13" y="13" width="112" height="112" rx="22" fill="#2B2D42"/>
+  <rect x="5" y="5" width="112" height="112" rx="22" fill="#2F7F86"/>
+  <g clip-path="url(#tile)">
+    <circle cx="61" cy="70" r="44" fill="#6DA5AA"/>
+    <!-- shoulders + bow tie -->
+    <ellipse cx="61" cy="124" rx="42" ry="28" fill="#A56F45" stroke="#2B2D42" stroke-width="4"/>
+    <polygon points="61,106 47,99 47,113" fill="#7A4E82" stroke="#2B2D42" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="61,106 75,99 75,113" fill="#7A4E82" stroke="#2B2D42" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="61" cy="106" r="4" fill="#7A4E82" stroke="#2B2D42" stroke-width="2.5"/>
+  </g>
+  <!-- ear tufts -->
+  <polygon points="31,56 25,30 48,45" fill="#7E5235" stroke="#2B2D42" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="91,56 97,30 74,45" fill="#7E5235" stroke="#2B2D42" stroke-width="4" stroke-linejoin="round"/>
+  <!-- head + face disc -->
+  <ellipse cx="61" cy="73" rx="37" ry="31" fill="#A56F45" stroke="#2B2D42" stroke-width="4"/>
+  <ellipse cx="61" cy="78" rx="29" ry="21" fill="#E8D5B5"/>
+  <!-- eyes -->
+  <circle cx="48.5" cy="74" r="9.5" fill="#FFF8EA" stroke="#2B2D42" stroke-width="3"/>
+  <circle cx="73.5" cy="74" r="9.5" fill="#FFF8EA" stroke="#2B2D42" stroke-width="3"/>
+  <circle cx="49.5" cy="75" r="4.8" fill="#2B2D42"/>
+  <circle cx="72.5" cy="75" r="4.8" fill="#2B2D42"/>
+  <circle cx="51" cy="73" r="1.6" fill="#FFF8EA"/>
+  <circle cx="74" cy="73" r="1.6" fill="#FFF8EA"/>
+  <!-- brass glasses -->
+  <circle cx="48.5" cy="74" r="13" fill="none" stroke="#C9A043" stroke-width="3.2"/>
+  <circle cx="73.5" cy="74" r="13" fill="none" stroke="#C9A043" stroke-width="3.2"/>
+  <line x1="59" y1="71" x2="63" y2="71" stroke="#C9A043" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- beak -->
+  <polygon points="55.5,85 66.5,85 61,95" fill="#E3A58A" stroke="#2B2D42" stroke-width="2.8" stroke-linejoin="round"/>
+  <!-- mortarboard -->
+  <rect x="45" y="37" width="32" height="11" rx="2" fill="#7A4E82" stroke="#2B2D42" stroke-width="3.2"/>
+  <polygon points="61,20 95,31 61,42 27,31" fill="#7A4E82" stroke="#2B2D42" stroke-width="3.6" stroke-linejoin="round"/>
+  <polyline points="61,31 88,34 89,49" fill="none" stroke="#C9A043" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="89" cy="51" r="3.6" fill="#C9A043" stroke="#2B2D42" stroke-width="2"/>
+  <circle cx="61" cy="31" r="3" fill="#C9A043" stroke="#2B2D42" stroke-width="2"/>
+  <!-- tile outline on top so everything sits inside the ink frame -->
+  <rect x="8" y="8" width="106" height="106" rx="19" fill="none" stroke="#2B2D42" stroke-width="6"/>
+</svg>
