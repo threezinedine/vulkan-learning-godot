@@ -1,0 +1,19 @@
+## StageData: one station on the conveyor ("One station" in the factory story).
+## Common base. The subclass says which station it is and holds its settings:
+##   VertexInputStage    - unloading dock: reads the vertices
+##   InputAssemblyStage  - pin-up table: groups vertices into triangles
+##   RasterStage         - culling machine and grid stamper: triangle -> cells
+##   ColorOutputStage    - board writer: writes cell colors to the texture
+##
+## Pure data: variables only, no functions.
+class_name StageData
+extends RefCounted
+
+## Unique id inside SimState. -1 means "not allocated yet".
+var id: int = -1
+
+## Id of the GraphicsPipeline this station belongs to.
+var pipeline_id: int = -1
+
+## A switched-off station lets items pass straight through.
+var enabled: bool = true

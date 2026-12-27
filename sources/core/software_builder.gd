@@ -102,6 +102,18 @@ func destroy_texture(texture: GpuTexture) -> bool:
 	return _sim.remove(texture.id)
 
 
+## Creates a graphics pipeline from its stations, given in conveyor order.
+## Usually called by PipelineBuilder.build().
+func create_graphics_pipeline(stages: Array[StageData]) -> GraphicsPipeline:
+	var pipeline := GraphicsPipeline.new()
+	pipeline.logical_device_id = logical_device.id
+	_sim.add(pipeline)
+	for stage in stages:
+		stage.pipeline_id = pipeline.id
+		pipeline.stage_ids.append(_sim.add(stage))
+	return pipeline
+
+
 ## Hands out the finished simulator.
 func build() -> Simulator:
 	return _sim
