@@ -121,10 +121,30 @@ func test_hardware_then_software() -> void:
 	for i in texture.pixels.size():
 		assert_eq(texture.pixels[i], Color.BLACK, "cell %d is cleared" % i)
 
+	var bind_step := device.step()[0] # vertex input does nothing
+	assert_eq(bind_step.description, "vertex input: bind 3 vertices")
+	assert_eq(bind_step.work.vertices.size(), 0, "nothing on the belt yet")
+
+	var assembly_step := device.step()[0] # input assembly ->
+	# assert the state of some after that input assembly bro
+	# Input assembly put vertex 0 on the belt for the vertex shader. With no
+	# vertex buffer bound, its number is all it carries.
+	assert_eq(assembly_step.description, "input assembly: vertex 0")
+	var work := assembly_step.work
+	assert_same(work, bind_step.work, "steps of one draw share their work")
+	assert_eq(work.vertices.size(), 1)
+	assert_eq(work.vertices[0].vertex_index, 0)
+	assert_eq(work.vertices[0].instance_index, 0)
+	assert_eq(work.vertices[0].attributes, {}, "no vertex buffer, no attributes")
+
+	device.step(2)
+	assert_eq(work.vertices.size(), 3, "all 3 vertices wait for the vertex shader")
+	assert_eq(work.vertices[2].vertex_index, 2)
+
 	# Run the rest: asking for more than is left just finishes, and the
 	# finished command buffer leaves the gate.
 	var rest := device.step(1000)
-	assert_eq(rest.size(), step_count - 64)
+	assert_eq(rest.size(), step_count - 64 - 4)
 	assert_eq(device.get_step_counts(), 0)
 	assert_true(graphic_queue.submitted.is_empty())
 	assert_eq(device.step().size(), 0, "nothing left to run")

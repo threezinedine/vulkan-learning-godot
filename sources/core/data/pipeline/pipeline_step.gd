@@ -24,5 +24,9 @@ var texture_id: int = -1
 ## The command this step belongs to; it does the step's work.
 var command: Command
 
+## For a draw's steps: what is riding the conveyor during that draw. Every
+## step of the same draw shares it. null for other steps.
+var work: DrawWork = null
+
 ## Short text for the player, e.g. "vertex shader: vertex 2".
 var description: String = ""

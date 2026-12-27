@@ -159,3 +159,39 @@ func test_every_step_knows_its_command() -> void:
 	assert_true(steps[0].command is ClearCommand)
 	assert_true(steps[-1].command is DrawCommand)
 	assert_same(steps[0].command, buffer.commands[2])
+
+
+func test_input_assembly_puts_each_vertex_on_the_belt() -> void:
+	var buffer := _clearing_buffer(true)
+	_device.get_queue(GraphicsQueue).submit(buffer)
+	_device.step(64)  # the clear
+	var bind := _device.step()[0]
+	var work := bind.work
+	assert_not_null(work)
+	assert_eq(work.vertices.size(), 0)
+	var done := _device.step(3)
+	assert_eq(done[0].description, "input assembly: vertex 0")
+	assert_eq(work.vertices.size(), 3)
+	for i in 3:
+		assert_eq(work.vertices[i].vertex_index, i)
+		assert_eq(work.vertices[i].attributes, {})
+
+
+func test_planning_a_draw_puts_nothing_on_the_belt() -> void:
+	var steps := _device.plan_steps(_clearing_buffer(true))
+	var work: DrawWork = steps[-1].work
+	assert_eq(work.vertices.size(), 0)
+	assert_null(steps[0].work, "clear steps carry no draw work")
+
+
+func test_each_draw_gets_its_own_work() -> void:
+	var buffer := _clearing_buffer(true)
+	buffer.commands.insert(buffer.commands.size() - 1, _draw(3))
+	var steps := _device.plan_steps(buffer)
+	assert_ne(steps[64].work, steps[-1].work)
+
+
+func _draw(count: int) -> DrawCommand:
+	var draw := DrawCommand.new()
+	draw.vertex_count = count
+	return draw
