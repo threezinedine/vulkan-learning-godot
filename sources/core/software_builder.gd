@@ -54,6 +54,34 @@ func get_queues(queue_type: Object) -> Array[Queue]:
 	return found
 
 
+## Creates a width x height texture. It has no memory yet: call allocate_memory.
+func create_texture(width: int, height: int) -> GpuTexture:
+	var texture := GpuTexture.new()
+	texture.logical_device_id = logical_device.id
+	texture.width = width
+	texture.height = height
+	_sim.add(texture)
+	return texture
+
+
+## Gives texture width * height cells of space on heap, which must belong to
+## this device's GPU. Returns false (and changes nothing) if it does not fit.
+func allocate_memory(texture: GpuTexture, heap: MemoryHeap) -> bool:
+	var gpu: PhysicalDevice = _sim.get_object(logical_device.physical_device_id)
+	if not gpu.memory_heap_ids.has(heap.id):
+		push_error("SoftwareBuilder: heap is not part of this device's GPU")
+		return false
+	if texture.heap_id != -1:
+		push_error("SoftwareBuilder: texture already has memory")
+		return false
+	var size: int = texture.width * texture.height
+	if heap.used + size > heap.capacity:
+		return false
+	heap.used += size
+	texture.heap_id = heap.id
+	return true
+
+
 ## Hands out the finished simulator.
 func build() -> Simulator:
 	return _sim

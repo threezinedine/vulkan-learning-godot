@@ -24,9 +24,13 @@ func test_hardware_then_software() -> void:
 	var graphic_queue := device.get_queue(GraphicsQueue)
 	var present_queue := device.get_queue(PresentQueue)
 
-	# The hardware is all still there, plus the logical device and the gates it
-	# opened: 2 graphics + 1 transfer + 1 present.
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4)
+	var texture := device.create_texture(8, 8)
+	var shelves: DeviceLocalMemory = sim.find_all(DeviceLocalMemory)[0]
+	var allocated := device.allocate_memory(texture, shelves)
+
+	# The hardware is all still there, plus the logical device, the gates it
+	# opened (2 graphics + 1 transfer + 1 present) and the texture.
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1)
 	assert_eq(sim.find_all(PhysicalDevice).size(), 1)
 	assert_eq(sim.find_all(QueueFamily).size(), 3)
 	assert_eq(sim.find_all(MemoryHeap).size(), 2)
@@ -46,3 +50,8 @@ func test_hardware_then_software() -> void:
 	assert_true(sim.get_object(transfer_queue.family_id) is TransferQueueFamily)
 	assert_true(sim.get_object(graphic_queue.family_id) is GraphicsQueueFamily)
 	assert_true(sim.get_object(present_queue.family_id) is PresentQueueFamily)
+
+	# The 8x8 texture took 64 cells of the 64-cell shelving.
+	assert_true(allocated)
+	assert_eq(texture.heap_id, shelves.id)
+	assert_eq(shelves.used, 64)

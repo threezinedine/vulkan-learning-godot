@@ -75,3 +75,24 @@ func test_each_gate_is_the_queue_subclass_of_its_family() -> void:
 	assert_true(device.get_queue(PresentQueue) is PresentQueue)
 	for queue in device.get_queues(Queue):
 		assert_true(queue is Queue, "every gate shares the Queue base")
+
+
+func test_create_texture_has_no_memory_yet() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware))
+	var texture := device.create_texture(8, 8)
+	assert_eq(texture.width, 8)
+	assert_eq(texture.height, 8)
+	assert_eq(texture.heap_id, -1)
+	assert_eq(texture.logical_device_id, device.logical_device.id)
+
+
+func test_allocate_memory_fails_when_the_heap_is_full() -> void:
+	var hardware := HardwareBuilder.default_hardware()
+	var device := SoftwareBuilder.new(hardware, _first_gpu(hardware))
+	var storehouse: HostMemory = hardware.find_all(HostMemory)[0]  # 16 cells
+	assert_true(device.allocate_memory(device.create_texture(4, 4), storehouse))
+	var too_big := device.create_texture(2, 2)
+	assert_false(device.allocate_memory(too_big, storehouse))
+	assert_eq(too_big.heap_id, -1)
+	assert_eq(storehouse.used, 16)
