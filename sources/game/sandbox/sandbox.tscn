@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://sources/game/sandbox/spinning_cube.gd" id="1_ufg68"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qkfsx"]
+albedo_color = Color(0.16470589, 0.6156863, 0.56078434, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_8n6go"]
+material = SubResource("StandardMaterial3D_qkfsx")
+
+[sub_resource type="Environment" id="Environment_rlvbj"]
+background_mode = 1
+background_color = Color(1, 0.972549, 0.91764706, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.4
+
+[node name="Sandbox" type="Node3D" unique_id=1426492816]
+
+[node name="Cube" type="MeshInstance3D" parent="." unique_id=1130068530]
+mesh = SubResource("BoxMesh_8n6go")
+script = ExtResource("1_ufg68")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1229047040]
+transform = Transform3D(0.806405, -0.25756288, 0.5323273, 0, 0.90016913, 0.43554056, -0.59136367, -0.3512221, 0.7259009, 2.2, 1.8, 3)
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1253537130]
+transform = Transform3D(0.81915206, -0.43938506, 0.36868784, 0, 0.64278764, 0.76604444, -0.57357645, -0.62750685, 0.5265408, 0, 0, 0)
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1255463012]
+environment = SubResource("Environment_rlvbj")
