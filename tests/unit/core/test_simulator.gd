@@ -27,8 +27,7 @@ func test_find_all_includes_subclasses() -> void:
 
 
 func test_default_world() -> void:
-	var sim := Simulator.new()
-	sim.load_default_world()
+	var sim := SimulatorBuilder.default_world()
 	assert_eq(sim.find_all(HostDevice).size(), 1)
 
 	var gpus := sim.find_all(PhysicalDevice)
@@ -45,10 +44,8 @@ func test_default_world() -> void:
 
 
 func test_two_default_worlds_are_identical() -> void:
-	var first := Simulator.new()
-	var second := Simulator.new()
-	first.load_default_world()
-	second.load_default_world()
+	var first := SimulatorBuilder.default_world()
+	var second := SimulatorBuilder.default_world()
 	assert_eq(first.objects.keys(), second.objects.keys())
 	for object_id in first.objects:
 		assert_eq(first.objects[object_id].get_script(), second.objects[object_id].get_script())

@@ -3,6 +3,7 @@
 ##
 ## For now it only keeps the world's objects and hands out ids. Steps, the
 ## action queue, the timeline and the processes will be added here one by one.
+## Build one with SimulatorBuilder.
 class_name Simulator
 extends RefCounted
 
@@ -38,27 +39,3 @@ func find_all(type: Object) -> Array[RefCounted]:
 			found.append(objects[object_id])
 	return found
 
-
-## Builds the starting world used while we develop: the CPU (HostDevice) and
-## one discrete GPU with three gate types and two warehouses.
-func load_default_world() -> void:
-	add(HostDevice.new())
-
-	var gpu := PhysicalDevice.new()
-	gpu.display_name = "Big print shop"
-	gpu.kind = PhysicalDevice.Kind.DISCRETE
-
-	var main_gate := GraphicsQueueFamily.new()
-	main_gate.queue_count = 2
-	gpu.queue_family_ids.append(add(main_gate))
-	gpu.queue_family_ids.append(add(TransferQueueFamily.new()))
-	gpu.queue_family_ids.append(add(PresentQueueFamily.new()))
-
-	var shelves := DeviceLocalMemory.new()
-	shelves.capacity = 64
-	gpu.memory_heap_ids.append(add(shelves))
-	var storehouse := HostMemory.new()
-	storehouse.capacity = 16
-	gpu.memory_heap_ids.append(add(storehouse))
-
-	add(gpu)
