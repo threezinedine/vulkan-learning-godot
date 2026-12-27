@@ -1,0 +1,35 @@
+## CommandBuffer: a squirrel's ledger, taken from a CommandPool with
+## pool.allocate_command_buffer(). Recording a command only writes a line in
+## it; nothing happens on the GPU until the ledger is run.
+class_name CommandBuffer
+extends RefCounted
+
+## The pool this ledger was taken from.
+var pool: CommandPool
+
+## The recorded commands, in order.
+var commands: Array[Command] = []
+
+
+func _init(command_pool: CommandPool) -> void:
+	pool = command_pool
+
+
+## Records: wipe the board to one color.
+func clear(color: Color = Color.BLACK) -> void:
+	var command := ClearCommand.new()
+	command.color = color
+	commands.append(command)
+
+
+## Records: send vertex_count vertices down the conveyor, from first_vertex on.
+func draw_vertices(vertex_count: int, first_vertex: int = 0) -> void:
+	var command := DrawCommand.new()
+	command.vertex_count = vertex_count
+	command.first_vertex = first_vertex
+	commands.append(command)
+
+
+## Rubs the ledger clean so it can be recorded again.
+func reset() -> void:
+	commands.clear()

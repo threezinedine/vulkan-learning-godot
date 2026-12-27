@@ -42,10 +42,30 @@ func test_hardware_then_software() -> void:
 		.color_output(texture)
 		.build(device))
 
+	var command_pool := device.create_command_pool(graphic_queue)
+	var command_buffer := command_pool.allocate_command_buffer()
+
+	var vertices_count := 3
+	var vertex_offset := 0
+	command_buffer.clear()
+	command_buffer.draw_vertices(vertices_count, vertex_offset)
+
+	# Recording only writes lines in the ledger: a clear, then a draw.
+	assert_eq(command_buffer.commands.size(), 2)
+	assert_true(command_buffer.commands[0] is ClearCommand)
+	assert_true(command_buffer.commands[1] is DrawCommand)
+	assert_eq(command_buffer.commands[1].vertex_count, 3)
+	assert_eq(command_pool.queue_family_id, graphic_queue.family_id)
+
+	pipeline.step(command_buffer)
+	## assert smt here - run the first
+	pipeline.step(command_buffer)
+	## assert stm here
+
 	# The hardware is all still there, plus the logical device, the gates it
 	# opened (2 graphics + 1 transfer + 1 present), the texture, and the
-	# pipeline with its 6 stations.
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 6)
+	# pipeline with its 6 stations, and the command pool.
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 1 + 6 + 1)
 	assert_eq(sim.find_all(PhysicalDevice).size(), 1)
 	assert_eq(sim.find_all(QueueFamily).size(), 3)
 	assert_eq(sim.find_all(MemoryHeap).size(), 2)
@@ -102,4 +122,4 @@ func test_hardware_then_software() -> void:
 	assert_true(device.destroy_texture(texture))
 	assert_null(sim.get_object(texture_id), "the texture is gone")
 	assert_eq(sim.find_all(GpuTexture).size(), 0)
-	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 6, "device, gates and pipeline remain")
+	assert_eq(sim.objects.size(), hardware_count + 1 + 4 + 1 + 6 + 1, "device, gates, pipeline and pool remain")

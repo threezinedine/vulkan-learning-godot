@@ -114,6 +114,15 @@ func create_graphics_pipeline(stages: Array[StageData]) -> GraphicsPipeline:
 	return pipeline
 
 
+## Makes a command pool whose buffers go to the same kind of gate as queue.
+func create_command_pool(queue: Queue) -> CommandPool:
+	var pool := CommandPool.new()
+	pool.logical_device_id = logical_device.id
+	pool.queue_family_id = queue.family_id
+	_sim.add(pool)
+	return pool
+
+
 ## Hands out the finished simulator.
 func build() -> Simulator:
 	return _sim
