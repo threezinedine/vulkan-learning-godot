@@ -1,0 +1,47 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  gut:
+    name: GUT tests (Godot ${{ env.GODOT_VERSION }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code (no game assets)
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      # The tests need no models or pictures; only GUT's own fonts live in LFS.
+      - name: Fetch GUT's fonts from Git LFS
+        run: git lfs pull --include "addons/**"
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-stable-linux
+
+      - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          name="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o /tmp/godot.zip "$base/$name.zip"
+          curl -fsSL -o /tmp/SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
+          (cd /tmp && grep " $name.zip\$" SHA512-SUMS.txt | sed "s#$name.zip#godot.zip#" | sha512sum -c -)
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/"$name" ~/godot/godot
+
+      - name: Run the tests
+        run: GODOT=~/godot/godot ./run_tests.sh
