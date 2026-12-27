@@ -85,13 +85,12 @@ func _plan_draw(steps: Array[PipelineStep], draw: DrawCommand, command_index: in
 	var positions := {}
 	for i in draw.vertex_count:
 		var vertex_index := draw.first_vertex + i
-		var out: Dictionary = vertex_stage.shader.run(vertex_index, {})
-		positions[vertex_index] = out.get(&"position", Vector2.ZERO)
+		positions[vertex_index] = vertex_stage.shader.run(vertex_index, {}).position
 		_add(steps, vertex_stage, command_index, vertex_index, "vertex shader: vertex %d" % vertex_index)
 
 	# Primitive assembly: pin the shaded vertices together into triangles,
 	# following the topology chosen at input assembly.
-	var triangles := _assemble(assembly.topology, draw.first_vertex, draw.vertex_count)
+	var triangles := assemble_triangles(assembly.topology, draw.first_vertex, draw.vertex_count)
 	for t in triangles.size():
 		_add(steps, primitives, command_index, t, "primitive assembly: triangle %d" % t)
 
@@ -132,8 +131,9 @@ func _plan_draw(steps: Array[PipelineStep], draw: DrawCommand, command_index: in
 		_add_cell(steps, output, command_index, cell, "color output: cell %s" % cell)
 
 
-## Vertex indices of each triangle the topology makes.
-func _assemble(topology: InputAssemblyStage.Topology, first: int, count: int) -> Array[PackedInt32Array]:
+## Vertex indices of each triangle the topology makes from vertex_count
+## vertices starting at first_vertex.
+static func assemble_triangles(topology: InputAssemblyStage.Topology, first: int, count: int) -> Array[PackedInt32Array]:
 	var triangles: Array[PackedInt32Array] = []
 	match topology:
 		InputAssemblyStage.Topology.TRIANGLE_LIST:

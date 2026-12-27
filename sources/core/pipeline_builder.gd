@@ -20,8 +20,9 @@ extends RefCounted
 var _stages: Dictionary = {}
 
 
-## Unloading dock: what each vertex carries.
-func vertex_input(attributes: Array[StringName] = [&"position", &"color"]) -> PipelineBuilder:
+## Unloading dock: the slots each vertex carries from the vertex buffer.
+## None by default: there is no vertex buffer yet.
+func vertex_input(attributes: Array[ShaderVariable] = []) -> PipelineBuilder:
 	var stage := VertexInputStage.new()
 	stage.attributes = attributes
 	_stages[VertexInputStage] = stage
@@ -104,7 +105,36 @@ func build(device: SoftwareBuilder) -> GraphicsPipeline:
 			push_error("PipelineBuilder: a station is not set up: %s" % stage_type.get_global_name())
 			return null
 		ordered.append(_stages[stage_type])
+	if not _interfaces_match():
+		return null
 	return device.create_graphics_pipeline(ordered)
+
+
+## Every slot a shader takes must be handed over by the station before it,
+## at the same location and with the same type (the validation layer's
+## interface check). Extra slots handed over but not taken are fine.
+func _interfaces_match() -> bool:
+	var vertex_input_stage: VertexInputStage = _stages[VertexInputStage]
+	var vertex: VertexShader = _stages[VertexShaderStage].shader
+	var fragment: FragmentShader = _stages[FragmentShaderStage].shader
+	return (_slots_match(vertex.inputs, vertex_input_stage.attributes, "the vertex shader", "the vertex input")
+		and _slots_match(fragment.inputs, vertex.outputs, "the fragment shader", "the vertex shader"))
+
+
+func _slots_match(taken: Array[ShaderVariable], given: Array[ShaderVariable], taker: String, giver: String) -> bool:
+	for slot in taken:
+		var found: ShaderVariable = null
+		for other in given:
+			if other.location == slot.location:
+				found = other
+		if found == null:
+			push_error("PipelineBuilder: %s takes %s but %s does not hand it over" % [taker, slot.describe(), giver])
+			return false
+		if found.type != slot.type:
+			push_error("PipelineBuilder: location %d is a %s in %s but a %s in %s"
+				% [slot.location, type_string(found.type), giver, type_string(slot.type), taker])
+			return false
+	return true
 
 
 ## The pin-up table has no settings, so it is always there. Viewport and

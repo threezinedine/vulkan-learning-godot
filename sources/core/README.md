@@ -20,7 +20,7 @@ Pure GDScript, no Nodes, no scenes. Deterministic and step-based.
 | `rendering/` | Framebuffer: made by the device at a fixed size, `link(texture)` attaches the board | Objects with behavior, so they live outside `data/`. |
 | `queue/` | Queue → GraphicsQueue, TransferQueue, PresentQueue, with `submit(command_buffer)` | Objects with behavior, so they live outside `data/`. |
 | `command/` | CommandPool (made by the device, hands out buffers), CommandBuffer (`start_rendering(framebuffer)`, `end_rendering`, `bind_pipeline`, `clear`, `draw_vertices`, `reset`) and the commands it records. Each command knows its own steps: `enter(state)`, `plan_steps(state, index)`, `run_step(step)`; a clear step paints its cell, an input assembly step puts a vertex on the belt | Objects with behavior, so they live outside `data/`. |
-| `shader/` | GpuShader → VertexShader / FragmentShader, and ready-made presets | Set up once in the constructor and never changed; `run()` gives the same output for the same input. |
+| `shader/` | GpuShader → VertexShader / FragmentShader, ready-made presets, `ShaderVariable` (an interface slot), `VertexOutput` | Set up once in the constructor and never changed; `run()` gives the same output for the same input. Each shader declares its `inputs` and `outputs` slots; values travel by slot location, and `PipelineBuilder.build()` refuses slots that do not match. |
 | `process/` | Systems, action handlers, stage processors (empty for now) | Functions only. No member variables, no `randi()`, no `Time`. |
 | `util/` | Shared helpers (empty for now) | Generic, works on any data object. |
 

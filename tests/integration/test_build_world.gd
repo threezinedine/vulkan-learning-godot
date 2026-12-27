@@ -140,11 +140,39 @@ func test_hardware_then_software() -> void:
 	device.step(2)
 	assert_eq(work.vertices.size(), 3, "all 3 vertices wait for the vertex shader")
 	assert_eq(work.vertices[2].vertex_index, 2)
+	assert_false(work.vertices[0].shaded)
+
+	# Vertex shader: 1 step per vertex places it and gives it its color.
+	var shaded := device.step(3)
+	assert_eq(shaded[0].description, "vertex shader: vertex 0")
+	assert_true(work.vertices[0].shaded)
+	assert_eq(work.vertices[0].position, Vector2(1, 1))
+	assert_eq(work.vertices[1].position, Vector2(3.5, 6))
+	assert_eq(work.vertices[2].position, Vector2(6, 1))
+	# Outputs travel by slot location: the shader hands color over at location 0.
+	assert_eq(work.vertices[0].outputs, {0: Color.RED})
+	assert_eq(work.vertices[1].outputs, {0: Color.GREEN})
+	assert_eq(work.vertices[2].outputs, {0: Color.BLUE})
+	assert_eq(work.triangles.size(), 0, "not pinned into a triangle yet")
+
+	# Primitive assembly: the 3 shaded vertices become triangle 0.
+	var pinned := device.step()[0]
+	assert_eq(pinned.description, "primitive assembly: triangle 0")
+	assert_eq(work.triangles.size(), 1)
+	var triangle := work.triangles[0]
+	assert_eq(triangle.triangle_index, 0)
+	assert_eq(triangle.vertices.size(), 3)
+	assert_same(triangle.vertices[0], work.vertices[0])
+	assert_same(triangle.vertices[1], work.vertices[1])
+	assert_same(triangle.vertices[2], work.vertices[2])
+
+	device.step()
+	# assert the next stage
 
 	# Run the rest: asking for more than is left just finishes, and the
 	# finished command buffer leaves the gate.
 	var rest := device.step(1000)
-	assert_eq(rest.size(), step_count - 64 - 4)
+	assert_eq(rest.size(), step_count - 64 - 9)
 	assert_eq(device.get_step_counts(), 0)
 	assert_true(graphic_queue.submitted.is_empty())
 	assert_eq(device.step().size(), 0, "nothing left to run")
@@ -203,7 +231,8 @@ func test_hardware_then_software() -> void:
 	assert_same(fragment_station.shader, fragment_shader)
 
 	# The shaders are ready-made programs: same input, same output.
-	assert_eq(vertex_shader.run(1, {}), {&"position": Vector2(3.5, 6), &"color": Color.GREEN})
+	assert_eq(vertex_shader.run(1, {}).position, Vector2(3.5, 6))
+	assert_eq(vertex_shader.run(1, {}).values, {0: Color.GREEN})
 	assert_eq(fragment_shader.run(Vector2i(3, 3), {}), Color.RED)
 
 	# 3. Clean up in order: free the memory, then destroy the texture.

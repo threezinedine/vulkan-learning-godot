@@ -8,3 +8,6 @@ extends RefCounted
 
 ## Vertices input assembly has put on the belt, in the order they arrived.
 var vertices: Array[VertexItem] = []
+
+## Triangles primitive assembly has pinned together, in order.
+var triangles: Array[TriangleItem] = []

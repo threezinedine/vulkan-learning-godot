@@ -1,9 +1,10 @@
-## VertexInputStage: the unloading dock. Knows what each vertex carries
-## (e.g. position and color); the actual vertices arrive with the draw.
+## VertexInputStage: the unloading dock. Knows which slots each vertex
+## carries from the vertex buffer (e.g. position at location 0); the actual
+## vertices arrive with the draw. Empty while there is no vertex buffer.
 ##
 ## Pure data: variables only, no functions.
 class_name VertexInputStage
 extends StageData
 
-## Names of the values each vertex carries, in order.
-var attributes: Array[StringName] = [&"position", &"color"]
+## Slots each vertex carries, filled from the vertex buffer.
+var attributes: Array[ShaderVariable] = []

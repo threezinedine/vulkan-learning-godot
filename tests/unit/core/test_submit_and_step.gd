@@ -195,3 +195,56 @@ func _draw(count: int) -> DrawCommand:
 	var draw := DrawCommand.new()
 	draw.vertex_count = count
 	return draw
+
+
+## Submits buffer and runs everything up to (not including) its first draw.
+func _run_up_to_the_draw(buffer: CommandBuffer) -> DrawWork:
+	_device.get_queue(GraphicsQueue).submit(buffer)
+	_device.step(64)  # the clear
+	return _device.step()[0].work  # vertex input
+
+
+func test_vertex_shader_places_each_vertex() -> void:
+	var work := _run_up_to_the_draw(_clearing_buffer(true))
+	_device.step(3)  # input assembly
+	_device.step(1)  # vertex shader on vertex 0
+	assert_true(work.vertices[0].shaded)
+	assert_false(work.vertices[1].shaded)
+	# The default StaticDataVertexShader triangle, all white.
+	assert_eq(work.vertices[0].position, Vector2(1, 1))
+	assert_eq(work.vertices[0].outputs, {0: Color.WHITE})
+
+
+func test_primitive_assembly_pins_a_triangle_list() -> void:
+	var work := _run_up_to_the_draw(_clearing_buffer(true))
+	_device.step(3 + 3)  # input assembly, vertex shader
+	assert_eq(work.triangles.size(), 0)
+	_device.step()
+	assert_eq(work.triangles.size(), 1)
+	assert_eq(work.triangles[0].vertices.map(func(v: VertexItem) -> int: return v.vertex_index), [0, 1, 2])
+
+
+func test_primitive_assembly_pins_a_triangle_strip() -> void:
+	var square := StaticDataVertexShader.new(
+		PackedVector2Array([Vector2(1, 1), Vector2(1, 5), Vector2(5, 1), Vector2(5, 5)]))
+	var strip := (PipelineBuilder.new()
+		.vertex_input()
+		.input_assembly(InputAssemblyStage.Topology.TRIANGLE_STRIP)
+		.vertex_shader(square)
+		.rasterization()
+		.fragment_shader(ColorFragmentShader.new())
+		.color_output(_device.build().get_object(_framebuffer.texture_id))
+		.build(_device))
+	var buffer := _graphics_pool.allocate_command_buffer()
+	buffer.start_rendering(_framebuffer)
+	buffer.bind_pipeline(strip)
+	buffer.draw_vertices(4)
+	buffer.end_rendering()
+	_device.get_queue(GraphicsQueue).submit(buffer)
+	var work: DrawWork = _device.step()[0].work  # vertex input
+	_device.step(4 + 4 + 2)  # input assembly, vertex shader, primitive assembly
+	assert_eq(work.triangles.size(), 2)
+	var corners := func(t: TriangleItem) -> Array: return t.vertices.map(func(v: VertexItem) -> int: return v.vertex_index)
+	assert_eq(corners.call(work.triangles[0]), [0, 1, 2])
+	assert_eq(corners.call(work.triangles[1]), [1, 2, 3], "each new vertex makes a triangle with the 2 before it")
+	assert_same(work.triangles[0].vertices[1], work.triangles[1].vertices[0], "shared corners are the same vertex")

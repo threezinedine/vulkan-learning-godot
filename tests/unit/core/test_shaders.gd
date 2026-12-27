@@ -16,26 +16,29 @@ func test_static_data_vertex_shader_looks_up_by_index() -> void:
 	var shader := StaticDataVertexShader.new(
 		PackedVector2Array([Vector2(0, 0), Vector2(7, 0), Vector2(0, 7)]),
 		PackedColorArray([Color.RED, Color.GREEN, Color.BLUE]))
-	assert_eq(shader.run(0, {}), {&"position": Vector2(0, 0), &"color": Color.RED})
-	assert_eq(shader.run(2, {}), {&"position": Vector2(0, 7), &"color": Color.BLUE})
+	assert_eq(shader.run(0, {}).position, Vector2(0, 0))
+	assert_eq(shader.run(0, {}).values, {0: Color.RED})
+	assert_eq(shader.run(2, {}).position, Vector2(0, 7))
+	assert_eq(shader.run(2, {}).values, {0: Color.BLUE})
 
 
 func test_static_data_vertex_shader_ignores_vertex_attributes() -> void:
 	var shader := StaticDataVertexShader.new()
 	var plain := shader.run(0, {})
-	var with_input := shader.run(0, {&"position": Vector2(99, 99), &"color": Color.BLACK})
-	assert_eq(with_input, plain)
+	var with_input := shader.run(0, {0: Vector2(99, 99), 1: Color.BLACK})
+	assert_eq(with_input.position, plain.position)
+	assert_eq(with_input.values, plain.values)
 
 
 func test_missing_colors_default_to_white() -> void:
 	var shader := StaticDataVertexShader.new(PackedVector2Array([Vector2(1, 1)]))
-	assert_eq(shader.run(0, {})[&"color"], Color.WHITE)
+	assert_eq(shader.run(0, {}).values[0], Color.WHITE)
 
 
 func test_color_fragment_shader_paints_every_cell_the_same() -> void:
 	var shader := ColorFragmentShader.new(Color.ORANGE)
 	assert_eq(shader.run(Vector2i(0, 0), {}), Color.ORANGE)
-	assert_eq(shader.run(Vector2i(7, 7), {&"color": Color.BLUE}), Color.ORANGE)
+	assert_eq(shader.run(Vector2i(7, 7), {0: Color.BLUE}), Color.ORANGE)
 
 
 func test_base_run_must_be_overridden() -> void:
