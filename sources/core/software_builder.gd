@@ -293,9 +293,9 @@ func _every_cell(framebuffer: Framebuffer, command_index: int, description: Stri
 	var steps: Array[PipelineStep] = []
 	for y in framebuffer.height:
 		for x in framebuffer.width:
-			var step := PipelineStep.new()
-			step.command_index = command_index
-			step.cell = Vector2i(x, y)
-			step.description = description % step.cell
-			steps.append(step)
+			var cell_step := PipelineStep.new()
+			cell_step.command_index = command_index
+			cell_step.cell = Vector2i(x, y)
+			cell_step.description = description % cell_step.cell
+			steps.append(cell_step)
 	return steps
